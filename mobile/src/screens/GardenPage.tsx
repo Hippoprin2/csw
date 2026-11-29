@@ -21,10 +21,12 @@ import { ART, C, R, TAB_SPACE } from '@/ui/theme';
 // - 입력창 없음. 그림은 공간 스레드 export(design/world/export/v1): 배경 → 단짝(25° garden_idle/cheer) → 작물 3칸 → UI(진행 점·Zzz·반짝임)
 // - 사이 날에는 진행 점 + 작물 그림 +5%씩 커지기 (WORLD 1장)
 
-function Overlay({ plot, crop, dozing, s, i }: { plot?: Plot; crop?: Crop; dozing: boolean; s: number; i: number }) {
+// lo·hi = 화면 안에 보이는 가로 범위(판 좌표, px). 작은 화면(17e 등)에서 양 끝 칸 알약이 잘리지 않게 안쪽으로 당김 (2026-11-29 기종별 확인)
+function Overlay({ plot, crop, dozing, s, i, lo, hi }: { plot?: Plot; crop?: Crop; dozing: boolean; s: number; i: number; lo: number; hi: number }) {
   const P = GARDEN.plots[i];
+  const pillLeft = Math.min(Math.max(P.cx * s - 60, lo + 8), hi - 128);
   const pill = (text: string, strong = false, plus = false) => (
-    <View pointerEvents="none" style={[st.pill, strong && st.pillStrong, { left: P.cx * s - 60, top: (P.tap.y + P.tap.h) * s - 30 }]}>
+    <View pointerEvents="none" style={[st.pill, strong && st.pillStrong, { left: pillLeft, top: (P.tap.y + P.tap.h) * s - 30 }]}>
       {plus && <Icon name="plus" size={13} color={C.white} stroke={2.4} />}
       <Text style={[st.pillText, strong && { color: C.white }]} numberOfLines={1}>{text}</Text>
     </View>
@@ -146,7 +148,7 @@ export function GardenPage({ nav }: { nav?: SpaceNav } = {}) {
           );
         })}
         {GARDEN.plots.map((_, i) => (
-          <Overlay key={`o${i}`} i={i} s={sc} plot={bySlot[i + 1]} crop={cropOf(bySlot[i + 1]?.crop_id)} dozing={dozing && !!bySlot[i + 1]} />
+          <Overlay key={`o${i}`} i={i} s={sc} plot={bySlot[i + 1]} crop={cropOf(bySlot[i + 1]?.crop_id)} dozing={dozing && !!bySlot[i + 1]} lo={ox} hi={ox + fullWidth} />
         ))}
       </View>
       <SpaceChips space="garden" />
