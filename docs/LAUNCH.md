@@ -33,8 +33,8 @@
 - [x] J2 `safety_shown` 삭제 (11-14) · 자해·남 해치는 표현 판정 흔적 제거 (11-17) · L2 남 해치는 표현 반응 (11-14)
 - [x] 3년 미접속 삭제(안내 뒤 30일, 구독 중 제외, 11-21) — ⏳ 안내 메일 발송은 남음(첫 대상은 3년 뒤, 안내 없인 아무도 안 지움)
 - [x] 상담 번호 안내 삭제를 처리방침·약관·스토어 답안에 반영 (11-21)
-- [~] 웹 공개: https://irumhq-site.vercel.app/hamalog/privacy · /terms · /support (11-27). 남음: **irumhq.com 연결**(지금 DNS에 사이트 주소 없음) → 같은 경로
-- [ ] 앱에 주소 연결: `EXPO_PUBLIC_PRIVACY_URL / TERMS_URL / CONTACT_EMAIL` (EAS env) — ⛔ 도메인 연결 뒤
+- [x] 웹 공개 + **irumhq.com 연결 (2026-11-29)**: https://irumhq.com/hamalog/privacy · /hamalog/terms · /hamalog/support. Cloudflare DNS A 216.198.79.1·64.29.17.1, www CNAME(→ 루트로 308), 둘 다 DNS only(프록시 끔). 메일 레코드(MX·SPF·DKIM·Resend)는 그대로. 예전 irumhq-site.vercel.app은 irumhq.com으로 308 (vercel.json)
+- [ ] (선택) 앱에서 약관을 웹으로 열기: `EXPO_PUBLIC_PRIVACY_URL / TERMS_URL` — 지금은 앱 안 화면으로 열림(그대로 둬도 됨). 스토어 입력란(처리방침·지원 URL)에는 위 irumhq.com 주소 사용
 - [ ] 【】 채우기 남은 것: 보호책임자, 출시일, 사업자 정보·통신판매업 번호(약관 부칙), 서버 접속 기록·백업 기간(**Pro 전환 11-21 → 7일로 확정 가능**), 메일 발송 업체(**Resend 연결됨 → 기재 가능**), 일본판 所在地·代表者
 - [ ] 전문가 검토 (변호사 또는 개인정보 포털 작성지침 대조): 민감정보 별도 동의 없이 운영, 국외 이전 고지, 카드 없는 14일 무료가 청약철회 제한 근거인지, 7일 철회 문구 삭제, 직접 환급 없음(전자상거래법 18조 11항), 해시 IP를 개인정보로 적은 것
 - [ ] App Store 개인정보 라벨·연령 등급 입력 (답안 초안 `app-store.md`) — ⛔ Apple 계정

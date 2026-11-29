@@ -1,6 +1,7 @@
 # CSW (Celebrate Small Wins) — STATUS
 
 ## 현재 상태 (2026-11-21)
+- 2026-11-29: **irumhq.com 사이트 연결 완료** — Vercel irumhq-site에 irumhq.com·www(→루트 308) 붙임, Cloudflare DNS A×2·CNAME(DNS only), 메일 레코드 그대로. https://irumhq.com/hamalog/privacy·terms·support 200, 예전 vercel.app 주소는 308. Apple 조직 전환 요청 때 웹사이트로 사용
 - 2026-11-29: 대표 — D-U-N-S 잘못 등록된 것 **정정 해결됨**. 남은 건 Apple 개인→조직 전환 요청(대표)
 - 2026-11-29: 대표 — Apple 개발자 계정은 **개인으로 이미 있음**, 조직 전환 전. 결제 연동(RevenueCat·구독 상품·샌드박스)·TestFlight·실기기 빌드는 개인 계정으로 바로 진행 가능 → LAUNCH 1·4장 갱신
 - 2026-11-29 (개발 스레드 '출시 전 개발 4'): **기종별 iOS 시뮬레이터 확인 완료** — 17e·17·Air·18 Pro·18 Pro Max × 첫 화면·무대·쪽지 시트·방·텃밭·마당·유리병·꾸미기·설정. 문제 1건 수정: 텃밭 양 끝 '+ 심기' 알약이 화면 밖으로 잘림 → 화면 안으로 당김(GardenPage Overlay lo/hi). 나머지 겹침·잘림 없음
