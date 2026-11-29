@@ -49,13 +49,3 @@ begin
 end $$;
 revoke execute on function public.claim_anon_data(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.claim_anon_data(uuid, uuid) to service_role;
-
--- ───────── 6) 이용 통계: 가입 안 한 익명 계정이 지워져도 이벤트는 남기고 누구 것인지만 지움 (B1) ─────────
--- FK cascade를 없애고, 계정 삭제 때 지우는 일은 아래 트리거가 함. 7일 정리는 지우기 전에 이벤트의 user_id를 새 무작위 값으로 바꿈
-do $$
-declare c text;
-begin
-  for c in select conname from pg_constraint
-            where conrelid = 'public.app_events'::regclass and contype = 'f' loop
-    execute format('alter table public.app_events drop constraint %I', c);
-  end loop;
