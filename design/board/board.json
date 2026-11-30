@@ -4,7 +4,7 @@
     {"title": "첫 실행 (가입은 첫 기록 축하 뒤)", "dir": "design/screens/onboarding", "files": ["o1_welcome", "o2_name", "o3_consent", "o4_first_win", "o5_celebrate", "o6_signup", "o7_room_gift", "o8_notif", "o10_login"]},
     {"title": "방 · 텃밭 · 마당", "dir": "design/screens", "files": ["05_room", "06_room_celebrate", "07_room_after", "08_garden", "09_yard_locked", "09_yard"]},
     {"title": "유리병 (기록 다시 보기)", "dir": "design/screens", "files": ["10_jar", "11_jar_search", "12_jar_search_result", "13_jar_detail"]},
-    {"title": "꾸미기 · 설정 · 도움", "dir": "design/screens", "files": ["14_shop", "15_settings", "16_help"]}
+    {"title": "꾸미기 · 설정 · 도움", "dir": "design/screens", "files": ["14_shop", "15_settings", "15b_settings_delete1", "15c_settings_delete2", "16_help"]}
   ],
   "mocks": [
     {

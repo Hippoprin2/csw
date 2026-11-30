@@ -160,8 +160,11 @@ export default function Settings() {
         onConfirm={() => setStep('wins2')} onCancel={() => setStep(null)} />
       <Confirm visible={step === 'wins2'} title="정말 지울까?" body="지운 기록은 되돌릴 수 없어. 먼저 내보내기로 저장해둘 수 있어." confirm="모두 지우기" danger
         onConfirm={deleteAllWins} onCancel={() => setStep(null)} />
-      <Confirm visible={step === 'acct1'} title="계정을 삭제할까?" body={"기록, 단짝, 방, 씨앗이 모두 바로 삭제돼.\n구독 중이라면 계정을 지워도 결제는 멈추지 않아. 구독 관리에서 먼저 해지해 줘."} confirm="다음" danger
-        link={{ title: '구독 관리 열기', onPress: () => Linking.openURL(SUBSCRIPTIONS_URL) }}
+      {/* 2026-11-30 D1·D2: 바로 삭제 + '먼저 내보내기'(내보낸 뒤 창은 그대로) + 재가입 무료 없음 안내(가입한 계정만) */}
+      <Confirm visible={step === 'acct1'} title="계정을 삭제할까?"
+        body={`기록, 단짝, 방, 씨앗이 모두 바로 삭제돼.\n구독 중이라면 계정을 지워도 결제는 멈추지 않아. 구독 관리에서 먼저 해지해 줘.${profile?.signed_up_at ? '\n1년 안에 다시 가입하면 무료 기간은 다시 없어.' : ''}`}
+        confirm="다음" danger
+        link={[{ title: '먼저 내보내기', onPress: exportAll }, { title: '구독 관리 열기', onPress: () => Linking.openURL(SUBSCRIPTIONS_URL) }]}
         onConfirm={() => setStep('acct2')} onCancel={() => setStep(null)} />
       <Confirm visible={step === 'acct2'} title="정말 삭제할까?" body="삭제하면 되돌릴 수 없어. 백업에 남은 사본은 보관 기간이 지나면 사라져." confirm="계정 삭제" danger
         onConfirm={deleteAccount} onCancel={() => setStep(null)} />

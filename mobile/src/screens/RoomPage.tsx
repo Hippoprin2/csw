@@ -33,6 +33,8 @@ import { useWinSheet } from '@/ui/WinSheet';
 
 const DAILY_REWARD_CAP = 10;
 const NOTIF_ASKED_KEY = 'csw.notifAsked';
+// 렌더 중 Date.now() 린트(react-hooks/purity) 피하려고 모듈 함수로 (DEV '린트 주의')
+const isPast = (iso?: string | null) => !!iso && new Date(iso).getTime() <= Date.now();
 const SEED_CAP_KEY = 'csw.seedCapNoticed'; // 하루 씨앗 상한 안내는 처음 한 번만 (I3)
 const VASE_KEY = 'csw.sillVase'; // 창턱 꽃병 자리: 튤립/해바라기 둘 다 있으면 탭해서 바꿈 (기기에만 저장)
 const DOT = 7; // 유리장 병 속 구슬 한 칸 (캔버스 px)
@@ -130,6 +132,8 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
     return () => clearTimeout(t);
   }, [motionAsk]);
   const [notifAsk, setNotifAsk] = useState(false);
+  const [rejoin, setRejoin] = useState(false);
+  const noTrial = !!profile?.signed_up_at && isPast(profile?.trial_ends_at);
   const [notifTime, setNotifTime] = useState('21:00');
   const [err, setErr] = useState('');
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -281,7 +285,9 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
       setFloat({ key: fk, n: 6 });
       setTimeout(() => setFloat((f) => (f?.key === fk ? null : f)), 1600);
     }, 500);
-    const t2 = !profile?.notify_enabled && !store.get(NOTIF_ASKED_KEY) ? setTimeout(() => setNotifAsk(true), 3100) : null;
+    // 1년 안 탈퇴한 같은 로그인 계정으로 재가입 = 서버가 무료 없음(trial_ends_at = 가입 시각, 2026-11-30 D1) → 무료 안내 대신 구독 안내
+    const t2 = noTrial ? setTimeout(() => setRejoin(true), 3100)
+      : !profile?.notify_enabled && !store.get(NOTIF_ASKED_KEY) ? setTimeout(() => setNotifAsk(true), 3100) : null;
     return () => { clearTimeout(t1); if (t2) clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 방에 처음 들어온 한 번만
   }, []);
@@ -600,7 +606,7 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
       </Sheet>
       <Sheet visible={notifAsk} onClose={() => allowNotif(false)}>
         <Text style={sheetSt.title}>내일 이 시간쯤 한 번만 물어봐도 될까?</Text>
-        <Text style={sheetSt.body}>하루 한 번, 오늘 해낸 걸 물어볼게. 이미 적은 날엔 안 보내. 무료 이용이 끝나기 이틀 전에도 날짜를 알려줄게.</Text>
+        <Text style={sheetSt.body}>하루 한 번, 오늘 해낸 걸 물어볼게. 이미 적은 날엔 안 보내.{noTrial ? '' : ' 무료 이용이 끝나기 이틀 전에도 날짜를 알려줄게.'}</Text>
         <View style={[st.chips, { marginBottom: 14 }]}>
           {['20:00', '21:00', '22:00', '23:00'].map((t) => (
             <Pressable key={t} onPress={() => setNotifTime(t)} style={[st.chip, notifTime === t && st.chipOn]}>
@@ -611,6 +617,13 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
         <View style={sheetSt.col}>
           <Btn title="좋아" onPress={() => allowNotif(true)} />
           <Btn title="괜찮아" kind="ghost" onPress={() => allowNotif(false)} />
+        </View>
+      </Sheet>
+      <Sheet visible={rejoin} onClose={() => setRejoin(false)}>
+        <Text style={sheetSt.title}>다시 와줘서 반가워</Text>
+        <Text style={sheetSt.body}>1년 안에 다시 가입한 계정이라 무료 기간은 없어.{'\n'}월 3,000원 또는 연 24,000원으로 구독하면 계속 기록할 수 있어.</Text>
+        <View style={sheetSt.col}>
+          <Btn title="알겠어" onPress={() => setRejoin(false)} />
         </View>
       </Sheet>
       <Sheet visible={motionOpen} onClose={() => setMotionOpen(false)}>

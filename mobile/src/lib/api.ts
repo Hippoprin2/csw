@@ -167,7 +167,11 @@ export const api = {
   devYard: (open: boolean) => rpc<void>('dev_yard', { p_open: open }),
   devAllZones: () => rpc<void>('dev_all_zones'),
   devSeeds: () => rpc<number>('dev_seeds'),
-  deleteAccount: () => rpc<void>('delete_my_account'),
+  // 2026-11-30 D1·D3: Edge Function이 탈퇴 기록(1년, 재가입 무료 없음) → 카카오 연결 끊기 → Apple 토큰 해제 → 삭제
+  async deleteAccount() {
+    const { data, error } = await supabase.functions.invoke('delete-account', { body: {} });
+    if (error || !data?.deleted) throw error ?? new Error('delete_failed');
+  },
   // S25 동작 요청: 짧은 키워드만 (기록 본문 X)
   requestMotion: (keyword: string, category: Category) => rpc<void>('request_motion', { p_keyword: keyword, p_category: category }),
   consent: (onboard = false) => rpc<void>('give_consent', { p_version: CONSENT_VERSION, p_onboard: onboard }),

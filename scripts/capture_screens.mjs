@@ -119,6 +119,12 @@ async function main() {
   await go('/jar/1'); await shot('13_jar_detail', '유리병 · 병 하나 보기');
   await go('/shop'); await shot('14_shop', '꾸미기 (상점)');
   await go('/settings'); await shot('15_settings', '설정');
+  // 계정 삭제 확인 창 2단계 (2026-11-30 D1·D2: 먼저 내보내기 + 재가입 무료 없음 안내). 취소로 닫음 — 지우지 않음
+  await ev(`(() => { const e = [...document.querySelectorAll('body *')].find((x) => (x.innerText || '').trim() === '계정 삭제'); e?.scrollIntoView({ block: 'center' }); return !!e; })()`);
+  await sleep(500);
+  await tap('계정 삭제'); await sleep(800); await shot('15b_settings_delete1', '설정 · 계정 삭제 1단계');
+  await tap('다음'); await sleep(800); await shot('15c_settings_delete2', '설정 · 계정 삭제 2단계');
+  await tap('취소'); await sleep(400);
   await go('/help'); await shot('16_help', '도움받을 수 있는 곳');
 
   writeFileSync(join(outDir, 'index.json'), JSON.stringify(log, null, 1));

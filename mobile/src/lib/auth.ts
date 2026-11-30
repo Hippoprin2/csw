@@ -206,6 +206,13 @@ export async function appleAvailable() {
   return Platform.OS === 'ios' && (await AppleAuthentication.isAvailableAsync());
 }
 
+// 계정 삭제 때 Apple 연결을 끊으려면(auth/revoke) refresh token이 필요 → 로그인 때 받은 authorization code(5분·1회용)를
+// 서버(apple-token)가 바로 교환해 서버에만 보관 (2026-11-30 D3). 기다리지 않음, 실패해도 로그인은 그대로
+function saveAppleCode(code: string | null) {
+  if (!code) return;
+  supabase.functions.invoke('apple-token', { body: { code } }).catch(() => {});
+}
+
 export async function signInWithApple() {
   const rawNonce = Crypto.randomUUID();
   const hashed = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
@@ -219,13 +226,14 @@ export async function signInWithApple() {
     if (await currentAnonSession()) {
       // 익명 계정에 Apple 연결 (signInWithIdToken 대신 linkIdentity + id_token). 이미 있는 Apple 계정이면 그 계정으로 로그인 → 옮김
       const { error } = await supabase.auth.linkIdentity(token);
-      if (!error) { track('signed_in', { method: 'apple', linked: true }); return true; }
+      if (!error) { track('signed_in', { method: 'apple', linked: true }); saveAppleCode(cred.authorizationCode); return true; }
       if (!alreadyLinked(error)) throw error;
       await savePendingClaim();
     }
     const { error } = await supabase.auth.signInWithIdToken(token);
     if (error) throw error;
     track('signed_in', { method: 'apple' });
+    saveAppleCode(cred.authorizationCode);
     return true;
   } catch (e) {
     if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return false;

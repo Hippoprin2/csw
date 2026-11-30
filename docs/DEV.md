@@ -24,7 +24,7 @@
 ## 서버 규칙 (전부 DB 함수에서 강제, 클라이언트는 wins/seed_ledger 직접 insert 불가)
 - `record_win`: 오늘/어제(KST)만, 1~100자, 하루 50개 상한(남용 방지), 하루 10개까지 씨앗 3개, 첫 기록 여부 반환
 - `edit_win` / wins delete: 씨앗 회수 없음 · `buy_item`: 잔액 확인, 중복 구매 막음 · `grant_onboarding_gift`: 1회만 6개
-- `delete_all_wins`: 기록만 삭제(펫·방·씨앗 유지) · `delete_my_account`: auth 사용자 삭제 → 모든 행 cascade
+- `delete_all_wins`: 기록만 삭제(펫·방·씨앗 유지) · `delete_my_account`: auth 사용자 삭제 → 모든 행 cascade (2026-11-30부터 앱은 Edge Function `delete-account` 사용, 아래 '계정 삭제·재가입')
 - RLS: 전 테이블 본인 행만. `safety_events`는 시각·출처만(본문 없음). `app_events`(S9 분석)는 이름+작은 props만, 본문 금지.
 - 분류 함수 `classify`: OpenAI `gpt-5.4-nano`(env `CLASSIFY_MODEL`로 교체), reasoning none, 6초 타임아웃, 사용자 식별자 안 보냄, store=false. 앱은 5초 안에 답이 없으면 키워드 결과로 저장.
 - 자해 표현 판정 = 기기 키워드(`mobile/src/data/safety-keywords.json`) OR LLM. 하나라도 걸리면 안내(안전한 쪽).
@@ -239,3 +239,13 @@
 - 2026-11-21 반영 완료: 카카오 네이티브 키·플랫폼·OIDC(대표), 구글 iOS 클라이언트 `358149586645-nkaat40…`·Android 클라이언트(대표), Supabase(apply_auth_config.py), EAS 환경 변수
 - APK 서명 SHA1은 JDK 없이 `python`으로 APK Signing Block에서 뽑음(이 맥엔 Java 런타임 없음)
 
+## 계정 삭제·재가입 (2026-11-30, 대표 결정 D1·D2·D3)
+- 흐름: 앱 `api.deleteAccount` → Edge Function `delete-account`(사용자 JWT → service role): a) `trial_guard_record(uid)` = 정식 가입(signed_up_at, 익명 아님) 계정의 로그인 방식마다 `HMAC-SHA256(Vault trial_guard_key, provider || ':' || 식별값)` upsert (식별값 = identities.provider_id, email = 소문자 이메일) b) 카카오 연결 → `POST kapi.kakao.com/v1/user/unlink` (KakaoAK Admin 키, target_id_type=user_id) c) Apple 연결 → `apple_tokens`의 refresh token으로 `appleid.apple.com/auth/revoke` (client_secret = ES256 JWT, .p8) d) b·c 실패·키 없음은 로그만 e) `auth/v1/admin/users/{id}` DELETE (기존 cascade·on_auth_user_deleting 그대로, 결제 기록은 set null 5년). 응답 예 `{deleted:true, guard:1, kakao:200, apple:200}`
+- Apple refresh token: 네이티브 Apple 로그인 직후 `lib/auth.ts saveAppleCode` → Edge Function `apple-token`이 authorization code(5분·1회용)를 `auth/token`으로 교환 → `apple_tokens`(RLS 정책 없음, 서버만). client_id = 번들 `com.hippoprin.csw`(Expo Go `host.exp.Exponent`로 받은 code는 교환 실패 — 정상). 공용 코드 `supabase/functions/_shared/apple.ts`·`common.ts`
+- 함수 비밀값(`supabase secrets set --project-ref xbifxrvgdimwwijijthl`): `KAKAO_ADMIN_KEY`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_P8`(파일 내용, 줄바꿈은 \n 가능), 선택 `APPLE_CLIENT_ID`. 2026-11-30 기준 **아직 없음**(대표 키 필요) → 'no_key'로 건너뜀
+- 재가입: `auth.identities` insert 트리거 `on_auth_identity_added` + `handle_user_linked`(익명→정식) 끝에서 `trial_guard_apply(uid)` → 1년 안 같은 hash면 `trial_ends_at = now()`(무료 없음, 기록 잠김). 확인이 실패해도 로그인은 안 막음. 관리자 삭제·7일 익명 정리·claim-anon 병합은 기록 안 함(함수 경로가 다름)
+- 1년 정리: `purge_trial_guard()` pg_cron `purge-trial-guard-1y` 매일 03:47 UTC
+- 비밀키: Vault `trial_guard_key` = `.env.local TRIAL_GUARD_KEY`(`scripts/set_trial_guard_key.py`). 바꾸면 저장된 hash와 대조가 안 됨 → 바꾸지 말 것
+- 앱: 설정 삭제 확인 1단계 보조 버튼 '먼저 내보내기'(exportAll, 창 유지)·'구독 관리 열기' + 가입한 계정만 '1년 안에 다시 가입하면 무료 기간은 다시 없어.' (`Confirm` link는 배열 가능). 무료 없이 재가입 → 방 도착 때 '다시 와줘서 반가워' 시트(월·연 같은 무게), 알림 시트 무료 문장 숨김
+- 테스트: `python3 scripts/test_delete.py` (① 삭제→재가입 무료 없음·기록 잠김 ② 366일 → purge → 재가입 무료 14일 ③ 익명 삭제 기록 없음 ④ RLS·함수 권한 ⑤ 구독 줄 user_id null 유지 + 익명→이메일 연결 무료 없음). 만든 사용자·hash·구독 줄은 finally에서 삭제
+- 주의: 옛 `scripts/apply_auth_config.py`는 인자 없이도 바로 실행돼 메일 제목·SMTP를 'CSW'로 되돌림 → 메일은 `apply_email.py`만 (반영까지 몇 분 걸림)
