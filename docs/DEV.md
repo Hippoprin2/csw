@@ -26,7 +26,7 @@
 - `edit_win` / wins delete: 씨앗 회수 없음 · `buy_item`: 잔액 확인, 중복 구매 막음 · `grant_onboarding_gift`: 1회만 6개
 - `delete_all_wins`: 기록만 삭제(펫·방·씨앗 유지) · `delete_my_account`: auth 사용자 삭제 → 모든 행 cascade (2026-11-30부터 앱은 Edge Function `delete-account` 사용, 아래 '계정 삭제·재가입')
 - RLS: 전 테이블 본인 행만. `safety_events`는 시각·출처만(본문 없음). `app_events`(S9 분석)는 이름+작은 props만, 본문 금지.
-- 분류 함수 `classify`: OpenAI `gpt-5.4-nano`(env `CLASSIFY_MODEL`로 교체), reasoning none, 6초 타임아웃, 사용자 식별자 안 보냄, store=false. 앱은 5초 안에 답이 없으면 키워드 결과로 저장.
+- 분류 함수 `classify`: OpenAI `gpt-6-luna`(2026-11-30 gpt-5.4-nano에서 교체 — nano는 2027-04-01 종료. env `CLASSIFY_MODEL`로 교체 가능, 지금 secret 없음 = 코드 기본값). 지시문 입력 약 890토큰(1,024 미만이라 프롬프트 캐시 할인 없음)·출력 약 25토큰 → 1회 약 $0.0001. 교체 전 비교: 모델 직접 호출 2회씩 — luna 분류 33/34·harm 20/20·trap 10/10·holdout harm 10/10·자해 15/15·오탐 0 vs nano holdout harm 7~8/10·오탐 0~1; 응답 중앙값 luna 1.3초 vs nano 1.0초, reasoning none, 6초 타임아웃, 사용자 식별자 안 보냄, store=false. 앱은 5초 안에 답이 없으면 키워드 결과로 저장.
 - 자해 표현 판정 = 기기 키워드(`mobile/src/data/safety-keywords.json`) OR LLM. 하나라도 걸리면 안내(안전한 쪽).
 - Auth 공급자: Apple 켜짐(client id `com.hippoprin.csw,host.exp.Exponent` — Expo Go에서도 테스트 가능, 네이티브 전용이라 비밀키 갱신 불필요). 카카오 이메일 선택(email_optional). 카카오·구글·SMTP 키는 `scripts/set_auth_keys.sh`(대표가 입력) → `python3 scripts/apply_auth_config.py`(Supabase 반영 + SMTP 있으면 코드 메일 템플릿).
 

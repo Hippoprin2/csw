@@ -1,7 +1,7 @@
 // 기록 분류(8종 + 버틴 하루) + 자해 표현 2차 판정 + 남을 해치는 표현 판정(L2, 저장 안 함). 키워드 결과를 보정하는 용도라 실패해도 앱은 키워드 결과로 동작한다.
 // 본문만 보내고 사용자 식별자는 OpenAI로 보내지 않는다. 본문은 저장·로그하지 않는다.
 const CATEGORIES = ["tidy", "move", "study", "work", "eat", "care", "people", "cheer", "endure"] as const;
-const MODEL = Deno.env.get("CLASSIFY_MODEL") ?? "gpt-5.4-nano";
+const MODEL = Deno.env.get("CLASSIFY_MODEL") ?? "gpt-6-luna"; // 2026-11-30 gpt-5.4-nano(2027-04-01 종료)에서 교체, 평가 동일 이상
 
 const INSTRUCTIONS = `너는 작은 성취 기록 앱의 분류기다. 사용자가 오늘 해낸 일 한 줄을 주면 JSON으로만 답한다.
 category (하나만):
