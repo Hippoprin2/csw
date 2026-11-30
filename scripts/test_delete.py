@@ -10,6 +10,12 @@
 """
 import hashlib, hmac, pathlib, re, sys, time
 from datetime import datetime, timedelta, timezone
+
+
+def parse_ts(v):
+    # python 3.9 fromisoformat은 소수점 6자리만 읽음 (Postgres는 끝 0을 빼서 5자리 등으로 줌)
+    m = re.match(r'(.*?\.)(\d+)(.*)', v)
+    return datetime.fromisoformat(m.group(1) + m.group(2)[:6].ljust(6, '0') + m.group(3) if m else v)
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from sb import req, SERVICE, ROOT, delete_user  # noqa: E402
 
@@ -44,7 +50,7 @@ try:
     h = H('email', email); hashes.add(h)
     T, U = login(email)
     p = profile(U)
-    check('가입: 무료 14일', p['trial_ends_at'] and datetime.fromisoformat(p['trial_ends_at']) > now() + timedelta(days=13), p['trial_ends_at'])
+    check('가입: 무료 14일', p['trial_ends_at'] and parse_ts(p['trial_ends_at']) > now() + timedelta(days=13), p['trial_ends_at'])
     # ⑤ 준비: 구독 줄
     tx = f'tx-del-{U[:8]}'
     s, r = svc('POST', '/rest/v1/subscriptions', {'user_id': U, 'store': 'test', 'product_id': 'csw.monthly', 'original_transaction_id': f'orig-del-{U[:8]}',
@@ -68,7 +74,7 @@ try:
 
     T2, U2 = login(email)
     p2 = profile(U2)
-    check('① 재가입: trial_ends_at <= now (무료 없음)', datetime.fromisoformat(p2['trial_ends_at']) <= now(), p2['trial_ends_at'])
+    check('① 재가입: trial_ends_at <= now (무료 없음)', parse_ts(p2['trial_ends_at']) <= now(), p2['trial_ends_at'])
     s, r = win(T2); check('① 재가입: 기록 잠김 (subscription_required)', s >= 400 and 'subscription_required' in str(r), (s, r))
     st = req('POST', '/rest/v1/rpc/access_state', {}, token=T2)[1]; check('① 재가입: access_state.access false', st.get('access') is False, st)
 
@@ -80,7 +86,7 @@ try:
     check('관리자 삭제는 trial_guard 기록 안 함', guard(h) == [])
     T3, U3 = login(email)
     p3 = profile(U3)
-    check('② 1년 뒤 재가입: 무료 14일', datetime.fromisoformat(p3['trial_ends_at']) > now() + timedelta(days=13), p3['trial_ends_at'])
+    check('② 1년 뒤 재가입: 무료 14일', parse_ts(p3['trial_ends_at']) > now() + timedelta(days=13), p3['trial_ends_at'])
     s, r = win(T3); check('② 1년 뒤 재가입: 기록 됨', s == 200, (s, r))
 
     # ③ 익명 계정 삭제 → 기록 안 함
@@ -105,7 +111,7 @@ try:
     pa = profile(A2)
     linked = svc('GET', f'/auth/v1/admin/users/{A2}')[1]
     check('익명 → 이메일 연결 성공', s == 200 and not linked.get('is_anonymous'), (s, r))
-    check('익명 → 이메일 연결(가입): 무료 없음', pa['trial_ends_at'] and datetime.fromisoformat(pa['trial_ends_at']) <= now(), pa['trial_ends_at'])
+    check('익명 → 이메일 연결(가입): 무료 없음', pa['trial_ends_at'] and parse_ts(pa['trial_ends_at']) <= now(), pa['trial_ends_at'])
 finally:
     for u in made:
         delete_user(u)
