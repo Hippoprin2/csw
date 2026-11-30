@@ -49,7 +49,7 @@
 - [ ] 리다이렉트 허용 목록에서 `exp://**`, `http://localhost:8081/**` 제거 (`csw://**`만) — 폰 로그인 확인 뒤
 - [ ] Apple 로그인·익명 계정 연결 실기기 확인 — ⛔ Apple 계정(실기기 빌드)
 - [x] 계정 삭제·재가입 정리(D1·D2·D3) 코드·운영 DB·Edge Function `delete-account`·`apple-token` (2026-11-30, test_delete ALL PASS)
-- [ ] 카카오 Admin 키·Apple Sign in with Apple .p8 키 → 함수 secrets, 실계정으로 카카오 unlink·Apple revoke 1회씩 확인 — ⛔ 대표 키
+- [ ] 카카오 Admin 키(✅ 11-30 반영·유효 확인)·Apple Sign in with Apple .p8 키 → 함수 secrets, 실계정으로 카카오 unlink·Apple revoke 1회씩 확인 — ⛔ 대표 키
 - [ ] 처리방침 7장 '계정 삭제 시 카카오·Apple 로그인 연결도 끊음' — 법 스레드(위 확인 뒤)
 
 ## 4. 결제 — 개인 Apple 계정으로 개발·샌드박스 시작 가능 (실제 판매 시작 = 출시는 통신판매업 신고 뒤)
