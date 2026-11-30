@@ -48,7 +48,7 @@ export async function sessionFromUrl(url: string) {
   return true;
 }
 
-type Provider = 'kakao' | 'google';
+type Provider = 'kakao' | 'google' | 'custom:naver'; // 네이버 = Supabase 커스텀 OAuth (브라우저 로그인만, 네이티브 SDK 없음)
 export type SignInMethod = 'apple' | Provider | 'email';
 
 // ── 가입 = 익명 계정 → 정식 연결 (2026-11-17 첫 실행 순서 변경, O5-A)
@@ -99,6 +99,7 @@ const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
 
 function nativeReady(provider: Provider) {
   if (Platform.OS === 'web') return false;
+  if (provider === 'custom:naver') return false;
   if (provider === 'kakao') return !!KAKAO_NATIVE_KEY;
   return !!GOOGLE_WEB_CLIENT_ID && (Platform.OS !== 'ios' || !!GOOGLE_IOS_CLIENT_ID);
 }
@@ -156,20 +157,31 @@ export async function signInWithProvider(provider: Provider) {
   if (Platform.OS === 'web') {
     // 웹 테스트판(Vercel): 같은 창에서 카카오로 갔다가 <origin>/auth/callback?code= 로 돌아옴 → callback.tsx가 세션 교환.
     // Supabase uri_allow_list에 그 origin이 있어야 함 (scripts/deploy_web_app.py가 등록).
+    // 네이버는 로그인 요청의 Referer 도메인이 개발자센터 '서비스 URL'(irumhq.com)과 다르면 막음 → 네이버만 Referer 없이 이동
+    const naver = provider === 'custom:naver';
     const options = {
       redirectTo: `${window.location.origin}/auth/callback`,
       queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
+      skipBrowserRedirect: naver,
+    };
+    const go = (url?: string) => {
+      if (!naver || !url) return;
+      const el = document.createElement('a');
+      el.href = url; el.rel = 'noreferrer';
+      document.body.appendChild(el); el.click();
     };
     if (anon) {
       store.set(LINK_PROVIDER_KEY, provider);
       store.set(LINK_UID_KEY, anon.user.id);
       store.set(PENDING_CLAIM_KEY, anon.access_token); // 이미 있는 계정이면 돌아와서 로그인 → 옮김. 연결되면 AppProvider가 지움
-      const { error } = await supabase.auth.linkIdentity({ provider, options });
+      const { data, error } = await supabase.auth.linkIdentity({ provider, options });
       if (error) throw error;
+      go(data?.url);
       return false;
     }
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options });
+    const { data, error } = await supabase.auth.signInWithOAuth({ provider, options });
     if (error) throw error;
+    go(data?.url);
     return false; // 페이지가 이동하므로 여기서 끝
   }
   const options = {

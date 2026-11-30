@@ -26,6 +26,7 @@ export const C = {
   placeholderSoft: '#C9BBA8', // 인증번호처럼 자리만 보여주는 안내 글자
   shadow: '#4A3226', // 떠 있는 탭 바 그림자
   kakao: '#FEE500', kakaoInk: '#191919', // 카카오 로그인 버튼 (브랜드 규정 색)
+  naver: '#03C75A', naverInk: '#FFFFFF', // 네이버 로그인 버튼 (브랜드 초록, 글자 흰색)
   seed: '#2F7D6B',
   white: '#FFFFFF',
 };
