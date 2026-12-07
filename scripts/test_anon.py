@@ -159,7 +159,7 @@ try:
         ip = urllib.request.urlopen('https://api.ipify.org').read().decode().strip()
         h = hashlib.sha256((URL.rstrip('/') + ip).encode()).hexdigest()
         kday = datetime.now(timezone(timedelta(hours=9))).date().isoformat()
-        mgmt_sql(f"insert into public.classify_ip_usage values ('{h}', '{kday}', 40) on conflict (ip_hash, day) do update set count = 40")
+        mgmt_sql(f"insert into public.classify_ip_usage values ('{h}', '{kday}', 100) on conflict (ip_hash, day) do update set count = 100")
         consent(TB)
         s, r = req('POST', '/functions/v1/classify', {'text': '설거지 했다'}, token=TB); check('IP 한도 넘으면 익명 분류 429', s == 429, (s, r))
         s, r = req('POST', '/functions/v1/classify', {'text': '설거지 했다'}, token=TM); check('정식 계정은 IP 한도 안 받음', s == 200, (s, r))

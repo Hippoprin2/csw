@@ -18,11 +18,13 @@
 - 비밀값: DB 비밀번호·service role 키·OpenAI 키·OAuth 시크릿은 루트 `.env.local`(600, gitignore)과 Supabase secrets에만. 앱에는 공개 키(publishable)만
 
 ## 보안 점검 2026-12-07 (12월 첫째주 Status 스레드, S1~S7)
-- S1 AI 전체 하루 상한: 마이그레이션 `20261207000001_classify_global_cap.sql`(classify_global_usage + service-role 전용 `bump_classify_global`) + classify 코드(`CLASSIFY_GLOBAL_DAILY_LIMIT` 기본 10,000, 넘으면 429 → 키워드 분류, DB 확인 실패는 통과). **⏳ 적용·배포 대기(승인 게이트에서 멈춤, 대표 OK 후 적용)**. 알림: `~/.hermes/scripts/csw_classify_cap_watch.py`(70%·초과 때만 Slack 보고, cron은 적용 뒤 등록)
+- S1 AI 전체 하루 상한: 마이그레이션 `20261207000001_classify_global_cap.sql`(classify_global_usage + service-role 전용 `bump_classify_global`) + classify 코드(`CLASSIFY_GLOBAL_DAILY_LIMIT` 기본 10,000, 넘으면 429 → 키워드 분류, DB 확인 실패는 통과). **✅ 2026-12-07 적용(대표 OK)** — classify v19, 실측: 호출 +1 세짐, 상한 넘으면 429 scope=global, 사용자 토큰으로 RPC 403 (`scripts/test_global_cap.py`). 알림: `~/.hermes/scripts/csw_classify_cap_watch.py`, Hermes cron `3a906cb90668` 15분마다(70%·초과 때만 project-csw 스레드로 보고, 평소 조용)
 - 비용 실측: gpt-6-luna 입력 $0.10/1M·출력 $0.50/1M, 1회 입력 887~983·출력 24~25토큰 → 최대 $0.00011/회
 - S2 서버 함수: 로그인 사용자가 부를 수 있는 security definer 28개 전부 읽음 — 남의 id를 받는 함수 없음, win id 받는 함수(edit_win·set_win_note·set_win_star)는 `user_id = auth.uid()` 조건, dev_* 3개는 require_member + is_tester, 익명 키(anon)로 부를 수 있는 definer 함수 0개, wins 길이·분류 CHECK 제약 있음 → 구멍 없음. search_path 경고 2개(kst_today·zone_price, definer 아님)는 같은 마이그레이션에서 고정. 남은 작은 것: `log_safety`에 사용자별 한도 없음(익명 집계라 uid를 안 둠 → 통계 부풀리기만 가능, 데이터 노출 없음) — 그대로 둠
 - S3 `naver-userinfo`(verify_jwt 꺼짐): Supabase가 네이버 토큰을 Bearer로 보내는 구조라 꺼야 정상. 비밀값 안 씀, 보낸 토큰 주인의 네이버 id·이메일만 돌려줌 → 남의 정보 노출 없음. 최악 = 네이버 API 대리 호출(비용 0)
 - S4 익명 가입 한도: IP당 30/시간 그대로(통신사 공유 IP 때문에 안 낮춤, 대표 확인)
+- K1 가입 전 AI 분류 IP당 하루 40 → **100**(2026-12-07 대표 OK, 전체 상한이 비용을 막으므로 공유 IP 사용자 여유). `test_anon.py`도 100으로
+- S7 서버 테스트 2026-12-07 적용 후: test_backend·anon·access·records·garden·yard·delete·motion_inactive 전부 PASS
 - S5 비밀 키 노출: git 전체 이력·추적 파일·웹 빌드(dist)·라이브 웹 테스트판 번들에서 OpenAI/Supabase secret/service_role JWT/Resend/개인키 패턴 0건(번들의 `sb_secret_` 1건은 supabase-js 라이브러리 코드). 앱에 들어가는 값은 EXPO_PUBLIC_* 공개값만
 - S6 npm audit(mobile, 운영 의존성): critical 1(cross-spawn, Windows 전용)·high 1(ws, 개발 서버) — 둘 다 Expo CLI·Metro 같은 이 맥 개발 도구 안에만 있고 앱 번들엔 안 들어감 → 사용자 영향 없음. `npm audit fix`(호환 범위)로 고쳐지지만 다른 스레드 빌드 중 lockfile 충돌 피하려고 다음 개발 빌드 때 같이
 - Supabase 경고 '유출 비밀번호 보호': 비밀번호 로그인을 안 써서 해당 없음

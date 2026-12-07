@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
   const ip = (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ??
     (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim();
   if (ip) {
-    const ipLimit = Number(Deno.env.get("CLASSIFY_ANON_IP_DAILY_LIMIT") ?? "40");
+    const ipLimit = Number(Deno.env.get("CLASSIFY_ANON_IP_DAILY_LIMIT") ?? "100");
     const salt = Deno.env.get("CLASSIFY_IP_SALT") ?? Deno.env.get("SUPABASE_URL") ?? "";
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ip));
     const ipHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
