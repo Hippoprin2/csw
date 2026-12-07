@@ -23,7 +23,7 @@
 - [~] 처리방침용 운영자·문의 → Irum / contact@irumhq.com 반영(11-18). 남음: 개인정보 보호책임자 이름 — 2026-12-01: 소상공인은 따로 안 정하면 **대표가 법상 보호책임자**(개인정보보호법 31조 2항). 처리방침엔 '성명 또는 담당 부서 명칭 + 연락처'(30조 1항 6호)라 'Irum 개인정보 보호 담당 / contact@irumhq.com'로 적는 것도 법 문구상 가능 — 단 1인 사업장에 부서가 없어 실무상 대표 이름 권장, 전문가 확인 질문에 추가
 - [ ] Hamalog/하마로그 상표 출원(9·42류부터, KIPRIS 선행조사 11-23 동일 0건) — CHARACTER_IP.md
 - [ ] continue/kill 날짜와 지표
-- [ ] 2단계 인증 7곳: Supabase, Google Cloud, Kakao Developers, OpenAI, Apple, Expo, GitHub (대표)
+- [ ] 2단계 인증 7곳: Supabase, Google Cloud, Kakao Developers, OpenAI, Apple, Expo, GitHub (대표) + 추가 권장: **Cloudflare(도메인, 우선)**, Vercel, Resend, Naver Developers, Google Play Console
 
 ## 2. 법·정책
 초안: `docs/legal/privacy.md`, `terms.md`, `app-store.md` (+ 일본판 `docs/legal/ja/`)
@@ -67,7 +67,7 @@
 - [x] GitHub 비공개 백업 (11-14)
 - [x] Supabase Pro 전환 (11-21, 매일 백업 7개)
 - [ ] 열쇠 교체: service role, OpenAI, 카카오·구글 시크릿, DB 비밀번호 → `scripts/test_backend.py` (출시 직전 1회)
-- [ ] OpenAI 계정 월 사용 한도 설정
+- [ ] OpenAI 계정 월 사용 한도 설정 — 추천 **$50/월**(대표, OpenAI 대시보드 → csw 키가 든 프로젝트 Limits/Budget). 근거 2026-12-07 실측: 1회 입력 887~983·출력 24~25토큰 = 최대 $0.00011, S1 전체 하루 상한 10,000회 꽉 채워도 $1.1/일·$33/월 + 평가 스크립트 여유
 - [ ] 처음 보는 문장으로 자해 감지 재평가
 - [ ] ⚠ 운영 DB 미적용 마이그레이션 `20261123000001_pet_name_hamong.sql`(새 계정 기본 이름이 아직 '꼬마하마') — 캐릭터/개발 스레드 확인
 

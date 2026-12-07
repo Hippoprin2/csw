@@ -99,6 +99,24 @@ Deno.serve(async (req) => {
     }
   }
 
+  // 서비스 전체 하루 상한(S1, 2026-12-07): 오늘 OpenAI까지 간 호출 총수. 계정·IP를 바꿔도 비용이 이 이상 안 나감.
+  // 1회 최대 약 $0.00011(입력 ≤983·출력 ≈25토큰, gpt-6-luna) → 10,000회 ≈ $1.1/일. 넘으면 429 → 앱은 키워드 분류
+  // DB 확인 실패는 막지 않음(사용자·IP 한도는 이미 통과). 알림: 이 맥의 감시 스크립트가 70%·초과를 Slack으로 보고
+  const globalLimit = Number(Deno.env.get("CLASSIFY_GLOBAL_DAILY_LIMIT") ?? "10000");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (service) {
+    try {
+      const g = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/bump_classify_global`, {
+        method: "POST",
+        headers: { apikey: service, Authorization: `Bearer ${service}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_limit: globalLimit }),
+      });
+      if (g.ok && Number(await g.json()) > globalLimit) return json({ error: "rate_limited", scope: "global" }, 429);
+    } catch {
+      // 확인 실패는 통과
+    }
+  }
+
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
   try {
