@@ -1,7 +1,8 @@
 # CSW — 에이전트 작업 규칙
 
-여러 Slack 스레드(세션)가 이 리포를 동시에 작업한다.
+여러 세션(2026-12-27까지는 Slack 스레드, 이후 Claude 앱 대화)이 이 리포를 동시에 작업할 수 있다.
 
+- 처음 맡았다면: docs/HANDOFF.md(인수인계서, 2026-12-27)를 먼저 읽는다. 작업 노하우·함정: .claude/skills/csw/SKILL.md
 - 시작 전: docs/STATUS.md와 docs/GAME_DESIGN.md를 읽는다.
 - 주제별 문서는 해당 스레드만 고친다:
   - 캐릭터 → docs/CHARACTER.md
