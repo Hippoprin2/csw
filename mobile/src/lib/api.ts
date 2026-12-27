@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { Category } from './categories';
+import type { Access, Sub } from './subscription';
 
 export type Win = {
   id: string;
@@ -175,7 +176,16 @@ export const api = {
   // S25 동작 요청: 짧은 키워드만 (기록 본문 X)
   requestMotion: (keyword: string, category: Category) => rpc<void>('request_motion', { p_keyword: keyword, p_category: category }),
   consent: (onboard = false) => rpc<void>('give_consent', { p_version: CONSENT_VERSION, p_onboard: onboard }),
-  accessState: () => rpc<AccessState>('access_state'),
+  // 무료·구독 상태 한 번에. 어떤 상품인지(월/연)는 access_state에 없어서 본인 구독 줄을 같이 읽음
+  async access(): Promise<Access> {
+    const [s, q] = await Promise.all([
+      rpc<AccessState>('access_state'),
+      supabase.from('subscriptions').select('product_id, status, expires_at').in('status', ['active', 'cancelled', 'grace'])
+        .gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1),
+    ]);
+    if (q.error) throw q.error;
+    return { tester: s.tester, trial_ends_at: s.trial_ends_at, sub: (q.data[0] as Sub | undefined) ?? null };
+  },
 
   async classify(text: string): Promise<{ category: Category; self_harm: boolean; harm_others?: boolean } | null> {
     try {

@@ -2,10 +2,10 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { iGa } from '@/lib/josa';
+import { planNotifications } from '@/lib/notifyPlan';
 
-// S3 하루 알림 + S4 일요일 주간 돌아보기. 로컬 예약 알림만 (서버 푸시 없음).
-// 규칙: 하루 최대 1회 / 오늘 이미 기록했으면 오늘 것은 안 보냄 / 앞으로 7일은 매일,
-// 그 뒤로는 일요일만 → 앱을 7일 안 열면 자연스럽게 주 1회로 줄고, 다시 열면 매일로 복귀.
+// S3 하루 알림 + S4 일요일 주간 돌아보기 + P3 무료 끝나기 이틀 전 안내. 로컬 예약 알림만 (서버 푸시 없음).
+// 언제 무엇을 보낼지는 lib/notifyPlan.ts. 앱을 7일 안 열면 자연스럽게 주 1회로 줄고, 다시 열면 매일로 복귀.
 // 문구: 질문형·초대형만. 부재·숫자·죄책감·명령형 금지.
 
 Notifications.setNotificationHandler({
@@ -38,46 +38,27 @@ export async function hasPermission() {
   return (await Notifications.getPermissionsAsync()).granted;
 }
 
-export async function reschedule(opts: { enabled: boolean; time: string; petName: string; recordedToday: boolean }) {
+type Opts = { enabled: boolean; time: string; petName: string; recordedToday: boolean; trialEndDay: string | null };
+
+// 지우고 다시 잡는 일이 겹치면 같은 알림이 두 번 잡히므로 한 번에 하나씩
+let queue: Promise<void> = Promise.resolve();
+export function reschedule(opts: Opts): Promise<void> {
+  queue = queue.catch(() => {}).then(() => run(opts));
+  return queue;
+}
+
+async function run(opts: Opts) {
   await Notifications.cancelAllScheduledNotificationsAsync();
-  if (!opts.enabled || !(await hasPermission())) return;
+  if (!(await hasPermission())) return;
+  const plan = planNotifications({ ...opts, lines: daily(opts.petName), now: new Date() });
+  if (!plan.length) return;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('daily', { name: '하루 알림', importance: 3 /* DEFAULT */ });
   }
-  const [h, m] = opts.time.split(':').map(Number);
-  const lines = daily(opts.petName);
-  const now = new Date();
-  const seed = Math.floor(now.getTime() / 86400000);
-
-  const at = (dayOffset: number) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() + dayOffset);
-    d.setHours(h, m, 0, 0);
-    return d;
-  };
-  const schedule = (date: Date, body: string, kind: string) =>
-    Notifications.scheduleNotificationAsync({
-      content: { title: opts.petName, body, data: { kind } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: 'daily' },
+  for (const p of plan) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: opts.petName, body: p.body, data: { kind: p.kind } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date, channelId: 'daily' },
     });
-
-  for (let i = 0; i < 7; i++) {
-    const date = at(i);
-    if (date <= now) continue;
-    const sunday = date.getDay() === 0;
-    if (i === 0 && opts.recordedToday && !sunday) continue;
-    if (sunday) await schedule(date, '이번 주 유리병이 준비됐어. 같이 돌아볼래?', 'weekly');
-    else await schedule(date, lines[(seed + i) % lines.length], 'daily');
-  }
-  // 7일 뒤부터는 일요일만 8주
-  let i = 7;
-  let added = 0;
-  while (added < 8) {
-    const date = at(i);
-    if (date.getDay() === 0) {
-      await schedule(date, '이번 주에 한 가장 작은 일 하나만 떠올려볼래?', 'weekly');
-      added++;
-    }
-    i++;
   }
 }

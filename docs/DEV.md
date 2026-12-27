@@ -251,3 +251,13 @@
 - 앱: 설정 삭제 확인 1단계 보조 버튼 '먼저 내보내기'(exportAll, 창 유지)·'구독 관리 열기' + 가입한 계정만 '1년 안에 다시 가입하면 무료 기간은 다시 없어.' (`Confirm` link는 배열 가능). 무료 없이 재가입 → 방 도착 때 '다시 와줘서 반가워' 시트(월·연 같은 무게), 알림 시트 무료 문장 숨김
 - 테스트: `python3 scripts/test_delete.py` (① 삭제→재가입 무료 없음·기록 잠김 ② 366일 → purge → 재가입 무료 14일 ③ 익명 삭제 기록 없음 ④ RLS·함수 권한 ⑤ 구독 줄 user_id null 유지 + 익명→이메일 연결 무료 없음). 만든 사용자·hash·구독 줄은 finally에서 삭제
 - 주의: 옛 `scripts/apply_auth_config.py`는 인자 없이도 바로 실행돼 메일 제목·SMTP를 'CSW'로 되돌림 → 메일은 `apply_email.py`만 (반영까지 몇 분 걸림)
+
+## 2026-12-27 구독 화면 (결제 연결 제외, MONETIZATION 5장)
+- `lib/subscription.ts` = 잠금 판단(`canRecord`, 서버 `has_access`와 같은 규칙)·날짜 글자·요금제 문구. `lib/notifyPlan.ts` = 알림을 언제 무엇으로 보낼지(예약은 `lib/notifications.ts`). 둘 다 순수 함수
+- 상태: `api.access()` = `access_state` RPC + 본인 `subscriptions` 최근 줄(월/연 구분용 product_id). `useApp().access`, 앱으로 돌아올 때마다 다시 읽음. 못 읽으면 null → 앱은 안 잠그고(서버가 막음) 설정의 구독 묶음은 숨김
+- 시트 `ui/SubscribeSheet.tsx`: 여는 곳은 홈 입력 알약(잠겼을 때, 알약 위 투명 버튼)과 설정 › 구독 둘러보기 둘뿐. 켜 둔 사이 끝나면 `record_win`의 `subscription_required` → 적던 글은 남기고 시트. 약관을 열 땐 시트를 내렸다가 돌아오면 고르던 그대로 다시 올림
+- 상품 이름은 `csw.monthly` / `csw.annual`로 가정(`planOf`) → App Store Connect 상품을 만들 때 이 이름으로 하거나 `planOf`를 맞출 것
+- 결제 연동 때 바꿀 곳: `SubscribeSheet`의 `notReady`(구독·복원), `PLANS`의 가격(스토어에서 읽기), 결제 뒤 `reloadAccess()`
+- 알림 예약은 한 번에 하나씩 실행(`queue`) — 겹치면 같은 알림이 두 번 잡힘
+- 테스트(서버 안 씀): `TZ=Asia/Seoul node --experimental-strip-types scripts/test_subscription_logic.mjs`, 화면 28개 확인 `scripts/check_subscribe.mjs <웹 빌드> <outdir>`(Supabase 요청을 전부 가짜 응답으로 → 운영 DB에 안 씀)
+- 폰 확인 남음: 이틀 전 알림 실제 도착, 시트 → 약관 화면 이동(iOS)

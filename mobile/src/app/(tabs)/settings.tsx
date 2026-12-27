@@ -7,10 +7,12 @@ import { api, friendlyError } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { CATS } from '@/lib/categories';
 import { askPermission } from '@/lib/notifications';
+import { PLANS, activeSub, dayLabel, expiryDay, inTrial, planOf, trialEndDay } from '@/lib/subscription';
 import { useApp } from '@/state/app';
 import { Icon } from '@/ui/Icon';
 import { Btn, H } from '@/ui/kit';
 import { Confirm, Sheet, st as sheetSt } from '@/ui/Sheet';
+import { SubscribeSheet } from '@/ui/SubscribeSheet';
 import { openLegal } from '@/lib/legal';
 import { C, H as HT, R, TAB_SPACE } from '@/ui/theme';
 
@@ -46,7 +48,38 @@ function Row({ label, onPress, right, danger }: { label: string; onPress?: () =>
   );
 }
 
+// 구독 묶음 (MONETIZATION 5장 2번): 무료 중 = 날짜만 조용히 / 구독 중 = 요금제·다음 결제·관리 / 둘 다 아니면 둘러보기
+function SubscriptionGroup({ onBrowse }: { onBrowse: () => void }) {
+  const { access } = useApp();
+  if (!access) return null; // 못 읽었으면 틀린 상태를 보여주지 않게 숨김
+  const sub = activeSub(access);
+  const value = (t: string) => <Text style={st.value}>{t}</Text>;
+  const plan = sub && planOf(sub.product_id);
+  const until = sub && dayLabel(expiryDay(sub.expires_at));
+  return (
+    <>
+      <Text style={st.sec}>구독</Text>
+      {sub ? (
+        <Group>
+          <Row label={plan ? `${PLANS[plan].name} 구독 중` : '구독 중'} right={plan ? value(PLANS[plan].price) : undefined} />
+          {sub.status === 'active' ? <Row label="다음 결제" right={value(until!)} />
+            : sub.status === 'cancelled' ? <Row label="해지했어. 이날까지 쓸 수 있어" right={value(until!)} />
+              : <Row label="결제 수단을 확인해 줘" right={value(`${until}까지 이용`)} />}
+          <Row label="구독 관리" onPress={() => Linking.openURL(SUBSCRIPTIONS_URL)} />
+        </Group>
+      ) : (
+        <Group>
+          <Row label={inTrial(access) ? `${dayLabel(trialEndDay(access.trial_ends_at!))}까지 무료로 쓰는 중`
+            : access.tester ? '테스트 계정이라 무료로 쓰는 중' : '지금은 구독 없이 쓰는 중'} />
+          <Row label="구독 둘러보기" onPress={onBrowse} />
+        </Group>
+      )}
+    </>
+  );
+}
+
 export default function Settings() {
+  const [browse, setBrowse] = useState(false);
   const { profile, updateProfile, setWins, reloadJars, signOut, session } = useApp();
   const [nameEdit, setNameEdit] = useState(false);
   const [name, setName] = useState(profile?.pet_name ?? '');
@@ -102,6 +135,8 @@ export default function Settings() {
         <H>설정</H>
         {msg ? <Text style={st.msg}>{msg}</Text> : null}
 
+        <SubscriptionGroup onBrowse={() => setBrowse(true)} />
+
         <Text style={st.sec}>단짝</Text>
         <Group>
           <Row label={`이름: ${profile?.pet_name ?? ''}`} onPress={() => { setName(profile?.pet_name ?? ''); setNameEdit(true); }} />
@@ -134,6 +169,8 @@ export default function Settings() {
           <Row label="계정 삭제" onPress={() => setStep('acct1')} />
         </Group>
       </ScrollView>
+
+      <SubscribeSheet visible={browse} onClose={() => setBrowse(false)} from="settings" />
 
       <Sheet visible={nameEdit} onClose={() => setNameEdit(false)}>
         <Text style={sheetSt.title}>단짝 이름 바꾸기</Text>
@@ -179,6 +216,7 @@ const st = StyleSheet.create({
   divider: { height: 1, backgroundColor: C.divider, marginHorizontal: 18 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 18, minHeight: 54 },
   rowText: { fontSize: 15, color: C.ink, flex: 1 },
+  value: { fontSize: 14, color: C.muted },
   msg: { backgroundColor: C.soft, borderRadius: R.card, paddingVertical: 14, paddingHorizontal: 18, fontSize: 13, color: C.ink, marginTop: 8, overflow: 'hidden' },
   input: { fontSize: 16, height: HT.input, paddingHorizontal: 22, borderRadius: R.pill, backgroundColor: C.card, color: C.ink, marginBottom: 12 },
   hours: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },

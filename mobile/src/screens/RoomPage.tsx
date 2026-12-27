@@ -18,6 +18,7 @@ import { jarMarbles } from '@/lib/jars';
 import { JOINED_KEY } from '@/lib/auth';
 import { askPermission } from '@/lib/notifications';
 import { safetyKeywordHit } from '@/lib/safety';
+import { canRecord } from '@/lib/subscription';
 import { useApp } from '@/state/app';
 import { Icon } from '@/ui/Icon';
 import { webBodyHeight } from '@/lib/webViewport';
@@ -26,6 +27,7 @@ import { Pet, type PetAction, type PetKind } from '@/ui/Pet';
 import { Sheet, st as sheetSt } from '@/ui/Sheet';
 import type { Pager } from '@/ui/pager';
 import { SpaceImage } from '@/ui/SpaceImage';
+import { SubscribeSheet } from '@/ui/SubscribeSheet';
 import { useSpaceSize } from '@/ui/layout';
 import { SpaceChips, SpaceSwitch, type SpaceNav } from '@/ui/SpaceChrome';
 import { ART, C, H, R, TAB_SPACE } from '@/ui/theme';
@@ -76,7 +78,7 @@ const store = {
 // 탭 바·씨앗 칩·공간 전환·쪽지는 숨김, 예시 칩은 늘 보임. 기록이 끝나면 onWin → 화면이 축하 뒤 ⑥ 가입 시트를 띄움
 export type FirstRun = { onWin: (category: Category, unsafe: boolean) => void; done: boolean };
 export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; nav?: SpaceNav; pageH?: number; firstRun?: FirstRun } = {}) {
-  const { jars, profile, wins, setWins, reloadJars, setBalance, owned, items, updateProfile, celebration, celebrate, crops, bag, reloadGarden } = useApp();
+  const { jars, profile, access, reloadAccess, wins, setWins, reloadJars, setBalance, owned, items, updateProfile, celebration, celebrate, crops, bag, reloadGarden } = useApp();
   const [basket, setBasket] = useState(false);
   const [mode, setMode] = useState<'stage' | 'room'>('stage');
   const { fullWidth } = useSpaceSize();
@@ -135,6 +137,9 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
   const [rejoin, setRejoin] = useState(false);
   const noTrial = !!profile?.signed_up_at && isPast(profile?.trial_ends_at);
   const [notifTime, setNotifTime] = useState('21:00');
+  // 구독이 필요한 때는 입력 알약을 누르면 구독 시트 (P2: 새 기록만 잠금, 앱을 열 때는 안 막음). ④ 첫 기록은 가입 전이라 해당 없음
+  const [paywall, setPaywall] = useState(false);
+  const locked = !firstRun && !canRecord(access);
   const [err, setErr] = useState('');
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -267,8 +272,10 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
       // D5 알림 권한은 첫 기록 직후 → ⑧ 가입 직후 방 도착 2~3초 뒤로 옮김 (2026-11-17, 아래 joined 이펙트)
       if (firstRun) firstRun.onWin(category, unsafe);
     } catch (e) {
-      setErr(friendlyError(e));
       say('');
+      // 앱을 켜 둔 사이 무료·구독이 끝난 경우: 서버가 막음 → 적던 글은 남기고 구독 시트
+      if ((e as { message?: string })?.message?.includes('subscription_required')) { setPaywall(true); reloadAccess(); }
+      else setErr(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -557,12 +564,13 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
               style={[st.pillInput, WEB_NO_OUTLINE]} value={text} onChangeText={(v) => { setText(v); setErr(''); }}
               onFocus={() => setComposing(true)} onBlur={() => { setComposing(false); setPicking(false); }}
               placeholder="오늘 해낸 거, 아무리 작아도 좋아" placeholderTextColor={C.placeholder} maxLength={100} returnKeyType="done"
-              onSubmitEditing={() => submit()} accessibilityLabel="오늘 해낸 일" editable={!busy}
+              onSubmitEditing={() => submit()} accessibilityLabel="오늘 해낸 일" editable={!busy && !locked}
             />
             <Pressable onPress={() => submit()} disabled={!text.trim() || busy} accessibilityRole="button" accessibilityLabel="기록"
               style={({ pressed }) => [st.sendSm, (!text.trim() || busy) && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.95 }] }]}>
               {busy ? <ActivityIndicator color={C.white} /> : <Icon name="send" size={20} color={C.white} stroke={2.2} />}
             </Pressable>
+            {locked && <Pressable style={StyleSheet.absoluteFill} onPress={() => setPaywall(true)} accessibilityRole="button" accessibilityLabel="오늘 해낸 일 적기" />}
           </View>
         </View>
       )}
@@ -583,6 +591,7 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
         </View>
       )}
 
+      <SubscribeSheet visible={paywall} onClose={() => setPaywall(false)} from="input" />
       <Sheet visible={notesOpen} onClose={() => setNotesOpen(false)}>
         <View style={st.notesHead}>
           <Text style={sheetSt.title}>오늘의 쪽지 · {todayCount}가지</Text>
