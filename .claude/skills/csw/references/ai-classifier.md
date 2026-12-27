@@ -10,6 +10,13 @@ Only AI call in the app: Edge Function `supabase/functions/classify/index.ts` �
 5. Live: `python3 scripts/eval_harm.py` and `scripts/eval_classify.py` (each makes and deletes its own temp user). eval_harm prints per-line results; grep `^==|error` for the summary. A lone `error` row is an upstream/timeout blip (app falls back to keywords) — re-call that sentence directly a few times before calling it a regression.
 6. Update DEV.md classify line (model, token counts, comparison numbers) + one STATUS line, commit those 3 paths, push. No app release, no key change needed.
 
+## Global daily cap + alert mail
+- `bump_classify_global(p_limit)` (service role only) increments today's KST counter by 1 and returns it; over the cap → 429 `scope: global`, app saves with keywords.
+- Alerts live in classify itself (`capAlert`): mail when the returned count equals `ceil(limit*0.7)` and when it equals `limit+1`. The counter rises atomically by 1, so each value is hit by exactly one call per day = at most 2 mails, no state table needed. Mail via Resend with the send-only key (secret `ALERT_RESEND_KEY` = `.env.local` RESEND_SMTP_KEY, never the full-access key), to `ALERT_EMAIL_TO` (default contact@irumhq.com → 대표 Gmail). Mail failure never blocks classify; body carries counts only.
+- Test: `python3 scripts/test_cap_alert.py` sets today's count to 70%-1 and to the limit around real calls (sends 2 real mails, restores count + tripped_at, deletes its temp user), then confirm delivery with Resend `GET /emails?limit=4` (full key) → `last_event: delivered`.
+- Second line of defence = OpenAI project budget + notification threshold (대표 sets in dashboard); recommend both together.
+- Setting a function secret bumps the function version too; read the version back after deploy rather than assuming +1.
+
 ## Cost math
 Cost/call = in_tokens × in_price + out_tokens × out_price. Instructions are ~890 tokens (under OpenAI's 1024-token cache threshold → no cached discount; don't quote cache savings unless `cached_tokens` > 0), output ~25. Express to the user per record and per active user per month (records/day × 30), in 원.
 
