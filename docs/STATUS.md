@@ -1,7 +1,8 @@
 # CSW (Celebrate Small Wins) — STATUS
 
 ## 현재 상태 (2026-11-21)
-- 2026-12-27 (담당 전환): Slack → Claude 앱으로 옮김. 인수인계서 `docs/HANDOFF.md`, 입구 `CLAUDE.md`, 작업 노하우 사본 `.claude/skills/csw/` 추가. 감시 cron 3a906cb90668은 psycopg2 없음으로 실패 중 → 끄기 대표 확인 대기. 불필요 파일 정리 = 대표 확인 대기(삭제 안 함)
+- 2026-12-27 (담당 전환, 대표 결정 H1·H3): **정리 실행** — `mobile/ios/build`(7.6GB)·`mobile/dist`·.DS_Store·__pycache__ 삭제, Slack 감시 cron 3a906cb90668 삭제(기록: HANDOFF 10장). Pods·.blend1·supabase/.temp는 유지. **상한 알림 = 메일**(classify v21 → contact@irumhq.com, 70%·초과 각 1통, test_cap_alert.py PASS) + OpenAI 월 한도 $50·알림 $20은 대표 설정 대기
+- 2026-12-27 (담당 전환): Slack → Claude 앱으로 옮김. 인수인계서 `docs/HANDOFF.md`, 입구 `CLAUDE.md`, 작업 노하우 사본 `.claude/skills/csw/` 추가. (정리·알림은 위 줄)
 - 2026-12-07 (12월 첫째주 Status 스레드): **S1 AI 전체 하루 상한 10,000회 + K1 가입 전 IP 한도 100회 운영 적용(대표 OK)** — 마이그레이션 20261207000001 적용, classify v19 배포, 서버 테스트 8종 ALL PASS, 감시 cron 3a906cb90668(15분, 이상 있을 때만 보고). 남음: OpenAI 월 한도 $50(대표)
 - 2026-12-07 (12월 첫째주 Status 스레드): **C1 대표 결정 = (A) 기록마다 AI 분류 1회 그대로** (분류 + 자해·남 해침 2차 확인). 키워드 먼저/AI 건너뛰기는 안 함: 시뮬레이션에서 자해 위험 35개 중 3개·남 해침 30개 중 6개가 일상 분류로 축하받음('모아둔 약 꺼내봤어'→나 돌보기). 비용은 1회 약 0.16원, S1 전체 상한 + OpenAI 월 한도로 막음. 사용자 수만 명 때 '글자 그대로 일치하는 안전 문장만 건너뛰기'·온디바이스 AI 재검토
 - 2026-12-07 (12월 첫째주 Status 스레드): 보안 S1~S7 — S2·S3·S5·S6 점검 끝(구멍 없음, 상세 SECURITY.md), **S1 AI 전체 하루 상한(10,000회) 코드·마이그레이션 커밋, ⏳ 적용·배포 대기(대표 승인)** — 다른 스레드는 classify 배포 시 이 코드가 같이 나가도 무해(RPC 없으면 통과), `20261207000001` 마이그레이션은 대표 OK 전 적용 금지. OpenAI 월 한도 추천 $50(대표 설정)

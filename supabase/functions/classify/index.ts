@@ -39,6 +39,30 @@ let cors: Record<string, string> = {};
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors } });
 
+// 전체 하루 상한 알림 메일 (Resend, 보내기 전용 키 ALERT_RESEND_KEY). 받는 곳 ALERT_EMAIL_TO(기본 contact@irumhq.com → 대표 Gmail 전달)
+// 실패해도 분류는 계속. 본문에 사용자·기록 정보 없음(오늘 호출 수만)
+async function capAlert(level: "warn" | "trip", n: number, limit: number) {
+  const key = Deno.env.get("ALERT_RESEND_KEY");
+  if (!key) return;
+  const to = Deno.env.get("ALERT_EMAIL_TO") ?? "contact@irumhq.com";
+  const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const subject = level === "trip"
+    ? `[Hamalog 알림] AI 분류 하루 상한(${limit.toLocaleString()}회)에 걸렸어 (${day})`
+    : `[Hamalog 알림] 오늘 AI 분류 호출이 상한의 70%를 넘었어 (${day})`;
+  const text = level === "trip"
+    ? `오늘(${day}, 한국 시간) AI 분류 호출이 전체 하루 상한 ${limit.toLocaleString()}회를 넘었어.\n오늘 나머지 기록은 키워드 분류로 저장돼(기록 자체는 정상). 비용은 더 나가지 않아.\n\n확인할 것: 실제 사용자 증가인지, 누군가 반복 호출하는지(Supabase › classify_global_usage, app_events).\n상한 조정: Supabase 함수 secret CLASSIFY_GLOBAL_DAILY_LIMIT.\n자정(한국 시간)에 자동으로 풀려.`
+    : `오늘(${day}, 한국 시간) AI 분류 호출이 ${n.toLocaleString()}회로 전체 하루 상한 ${limit.toLocaleString()}회의 70%를 넘었어.\n상한에 걸리면 그날 나머지 기록은 키워드 분류로 저장돼. 사용자가 늘어난 거라면 상한(CLASSIFY_GLOBAL_DAILY_LIMIT)을 올릴지 정하면 돼.`;
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: "Hamalog 알림 <no-reply@irumhq.com>", to: [to], subject, text }),
+    });
+  } catch {
+    // 메일 실패는 무시
+  }
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("Origin") ?? "";
   cors = WEB_ORIGINS.includes(origin)
@@ -101,7 +125,8 @@ Deno.serve(async (req) => {
 
   // 서비스 전체 하루 상한(S1, 2026-12-07): 오늘 OpenAI까지 간 호출 총수. 계정·IP를 바꿔도 비용이 이 이상 안 나감.
   // 1회 최대 약 $0.00011(입력 ≤983·출력 ≈25토큰, gpt-6-luna) → 10,000회 ≈ $1.1/일. 넘으면 429 → 앱은 키워드 분류
-  // DB 확인 실패는 막지 않음(사용자·IP 한도는 이미 통과). 알림: 이 맥의 감시 스크립트가 70%·초과를 Slack으로 보고
+  // DB 확인 실패는 막지 않음(사용자·IP 한도는 이미 통과).
+  // 알림(2026-12-27 H3): 카운터가 1씩 오르므로 70% 지점과 상한+1은 하루에 정확히 한 호출만 만난다 → 그 호출이 메일 1통(상태 저장 불필요)
   const globalLimit = Number(Deno.env.get("CLASSIFY_GLOBAL_DAILY_LIMIT") ?? "10000");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (service) {
@@ -111,7 +136,10 @@ Deno.serve(async (req) => {
         headers: { apikey: service, Authorization: `Bearer ${service}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_limit: globalLimit }),
       });
-      if (g.ok && Number(await g.json()) > globalLimit) return json({ error: "rate_limited", scope: "global" }, 429);
+      const n = g.ok ? Number(await g.json()) : 0;
+      if (n === Math.ceil(globalLimit * 0.7)) await capAlert("warn", n, globalLimit);
+      if (n === globalLimit + 1) await capAlert("trip", n, globalLimit);
+      if (n > globalLimit) return json({ error: "rate_limited", scope: "global" }, 429);
     } catch {
       // 확인 실패는 통과
     }

@@ -62,7 +62,7 @@
 - [ ] **통신판매업 신고 번호** 받으면 알려주기 → 약관 부칙·앱 사업자 정보·구독 화면·스토어 판매자 정보에 기재 (신고 자체는 12-01 완료)
 - [ ] **Apple 개인 → 조직(Irum) 전환** 결과 확인 (12-01 요청, 결과 대기). 끝나면 유료 앱 계약·은행·세금 재입력 + Small Business Program(수수료 15%) 신청
 - [ ] **Sign in with Apple .p8 키** 만들기(developer.apple.com › Keys, 파일은 한 번만 받음) → Key ID·Team ID와 함께 `.env.local`에 → 담당자가 함수 secret(`APPLE_P8`·`APPLE_KEY_ID`·`APPLE_TEAM_ID`) 반영. 조직 전환 끝난 뒤가 안전
-- [ ] **OpenAI 월 사용 한도 $50** 설정 (OpenAI 대시보드 → csw 키 프로젝트 Limits)
+- [ ] **OpenAI 월 사용 한도 $50 + 사용량 알림 $20** 설정 (OpenAI 대시보드 → csw 키 프로젝트 › Limits: Budget $50, Notification threshold $20 → 계정 메일로 옴). 서버 상한 메일과 별개로, 코드가 고장 나도 비용 알림이 오게 하는 이중 장치 (H3 (C), 2026-12-27 결정)
 - [ ] 네이버 연결 끊기 실계정 확인: 웹 테스트판에서 네이버 로그인 → 계정 삭제 → 네이버 '외부 사이트 연결'에서 사라졌는지
 - [ ] 네이버 로그인 검수 신청(캡처 필요, 영업일 2~4일)
 - [ ] Google Play: 개인 개발자 계정 가입 → **개인** 유형 판매자 결제 프로필 + 사업자·통판 인증 → 그 뒤 D-U-N-S로 조직 전환 (대표 결정 12-01, 위험 메모 LAUNCH 1장)
@@ -97,7 +97,7 @@
 - Supabase Edge Functions: `classify`(v19), `delete-account`, `apple-token`, `naver-token`, `naver-userinfo`(verify_jwt 꺼짐 = 정상), `claim-anon`
 - pg_cron: 익명 7일 삭제, `purge-trial-guard-1y`(매일 03:47), 3년 미접속 삭제(안내 메일 없으면 아무도 안 지움)
 - AI 비용 안전장치(서버): 사용자당 하루 80회, 가입 전 IP당 100회, **전체 하루 10,000회**(넘으면 키워드 분류). 1회 약 $0.00011.
-- 감시 알림: Hermes cron `3a906cb90668`(15분마다, 전체 상한 70%·초과 때 Slack 보고) — **⚠ 2026-12-27 확인: `psycopg2` 없음 오류로 매번 실패 중**(남아 있는 로그 50개 전부 실패, 시작 시점은 확인 못 함). 상한 자체는 서버가 막으므로 비용 위험은 없고 알림만 안 옴. Slack을 떠나면 이 cron은 끄는 게 맞음(정리 목록 참고). 필요하면 Supabase 대시보드 › Database에서 `classify_global_usage` 표로 직접 확인.
+- 상한 알림 = **메일** (2026-12-27 H3 (A)): `classify` 함수(v21)가 그날 호출이 상한의 70%(7,000회)에 닿는 순간 1통, 상한을 넘는 순간 1통을 Resend로 `contact@irumhq.com`(→ 대표 Gmail)에 보냄. 상태 저장 없이 카운터 값이 정확히 그 숫자일 때만 보내므로 하루 최대 2통. 비밀값 `ALERT_RESEND_KEY`(보내기 전용 키 = `.env.local` RESEND_SMTP_KEY), 받는 곳 바꾸기 = secret `ALERT_EMAIL_TO`. 확인 스크립트 `scripts/test_cap_alert.py`(실제 메일 2통 보냄, 카운트 원복) — 2026-12-27 PASS, 두 통 모두 delivered. 예전 Slack 감시 cron `3a906cb90668`은 삭제함(10장).
 - 메일: Resend → `Hamalog (기록하마) <no-reply@irumhq.com>` (로그인 코드 메일 3종)
 - 도메인 irumhq.com: Cloudflare(DNS·Email Routing contact@/jiseung.kang@ → 대표 Gmail)
 - Vercel(정적 사이트): `csw-app-web`(앱 웹 테스트판), `csw-prototype`(화면 보드), `csw-yard-test`(마당 테스트), `irumhq-site`(회사 사이트·법 문서)
@@ -162,4 +162,19 @@
 - **Claude.ai 프로젝트(웹·앱 채팅)**: 파일 접근이 없으므로 '프로젝트 지식'에 이 문서 + GAME_DESIGN·FEATURES·STATUS(앞부분)·맡은 주제 문서를 올려서 기획·결정 대화용으로 씀. 코드 작업은 Claude Code에서.
 - 주제(캐릭터·공간·기능·유료화·개발·법)별로 대화를 나눠 온 방식은 그대로 유지하면 좋음: 대화 하나가 길어지면 결과를 docs에 정리하고 새 대화로.
 - 대화끼리는 기억을 공유하지 않는다 → **결정은 반드시 문서(주제 문서 + STATUS 결정 사항)에 남긴다.** 이게 유일한 공용 기억.
-- Slack 하마대장 쪽 정리: CSW 전용 cron(위 4-3) 끄기 여부는 대표 확인 대기. Hermes 스킬 원본(`~/.hermes/skills/productivity/csw-celebrate-small-wins`)은 그대로 둠.
+- Slack 하마대장 쪽 정리: CSW 전용 cron은 삭제함(10장). Hermes 스킬 원본(`~/.hermes/skills/productivity/csw-celebrate-small-wins`)은 그대로 둠.
+
+## 10. 정리(삭제) 기록 — 2026-12-27, 대표 컨펌 후 실행
+인수인계하면서 필요 없는 것을 지웠다. 모두 Git에 올라가지 않은(ignored) 파일이라 GitHub 백업·이력에는 영향 없음. 지운 것은 필요할 때 다시 만들어진다.
+
+**지운 것 (H1에서 1·3·5·6번)**
+1. `mobile/ios/build/` (7.6GB) — iOS 시뮬레이터용 xcodebuild 결과물. 다시 필요하면 시뮬레이터 빌드(`.claude/skills/csw/references/ios-simulator.md`)를 돌리면 생김. 출시·TestFlight 빌드는 EAS 클라우드라 상관없음
+3. `mobile/dist/` (24MB) — 웹 테스트판 빌드 결과물. `python3 scripts/deploy_web_app.py`를 돌리면 다시 생김
+5. `.DS_Store` 3개, `scripts/__pycache__/`, `scripts/blender/__pycache__/` — macOS·Python이 자동으로 만드는 찌꺼기
+6. Hermes(Slack 봇) 예약 작업 `3a906cb90668` 'CSW AI 전체 상한 감시' — 오류로 계속 실패 중이었고 Slack을 안 쓰게 되어 삭제. 대신 서버 메일 알림(4-3)으로 바꿈. 스크립트 파일 `~/.hermes/scripts/csw_classify_cap_watch.py`는 남아 있음(안 돌아감)
+
+**지우지 않은 것**
+- 2번 `mobile/ios/Pods/` (674MB) — 대표 결정으로 유지(지우면 시뮬레이터 빌드 때 다시 설치 필요)
+- 4번 `*.blend1` 4개 (22MB, Blender 자동 백업, `design/character/3d/v2~v4/`) — 대표 결정으로 유지
+- `supabase/.temp/` — 처음엔 찌꺼기로 분류했는데 확인해 보니 **Supabase CLI가 이 폴더에 '연결된 프로젝트(csw)' 정보를 저장**함. 지우면 `supabase db push --linked`가 안 되므로 남김
+- 하마 동작 프레임 이미지(`design/character/3d/rig/*_frames/`, 623MB)·예전 3D 모델 v2~v4 — Git에 이미 올라가 있어 지워도 저장소 크기(1.8GB)가 안 줄고 원본만 잃음
