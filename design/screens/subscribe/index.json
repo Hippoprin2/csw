@@ -1,0 +1,46 @@
+[
+ {
+  "file": "1_settings_trial.png",
+  "title": "설정 · 무료 중"
+ },
+ {
+  "file": "2_sheet_trial.png",
+  "title": "구독 둘러보기 (무료 중)"
+ },
+ {
+  "file": "3_home_ended.png",
+  "title": "무료 끝 · 홈은 그대로"
+ },
+ {
+  "file": "4_sheet_ended.png",
+  "title": "무료 끝 · 입력창을 누르면"
+ },
+ {
+  "file": "5_sheet_annual.png",
+  "title": "연간을 고르면"
+ },
+ {
+  "file": "7_not_ready.png",
+  "title": "구독 버튼 (결제 연결 전 안내)"
+ },
+ {
+  "file": "8_settings_monthly.png",
+  "title": "설정 · 월간 구독 중"
+ },
+ {
+  "file": "9_settings_annual.png",
+  "title": "설정 · 연간 구독 중"
+ },
+ {
+  "file": "10_settings_cancelled.png",
+  "title": "설정 · 해지함"
+ },
+ {
+  "file": "11_settings_grace.png",
+  "title": "설정 · 결제 실패"
+ },
+ {
+  "file": "12_settings_none.png",
+  "title": "설정 · 구독 없음"
+ }
+]

@@ -100,6 +100,11 @@ async function tap(q) {
   for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
   await sleep(500);
 }
+const TITLES = {
+  '1_settings_trial': '설정 · 무료 중', '2_sheet_trial': '구독 둘러보기 (무료 중)', '3_home_ended': '무료 끝 · 홈은 그대로', '4_sheet_ended': '무료 끝 · 입력창을 누르면',
+  '5_sheet_annual': '연간을 고르면', '7_not_ready': '구독 버튼 (결제 연결 전 안내)', '8_settings_monthly': '설정 · 월간 구독 중', '9_settings_annual': '설정 · 연간 구독 중',
+  '10_settings_cancelled': '설정 · 해지함', '11_settings_grace': '설정 · 결제 실패', '12_settings_none': '설정 · 구독 없음',
+};
 async function shot(name) { await sleep(500); const { data } = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(outDir, name + '.png'), Buffer.from(data, 'base64')); }
 async function open(state, path, ready, h = 844) {
   S = state;
@@ -207,6 +212,7 @@ let fail = null;
 try { await main(); } catch (e) { fail = e; try { await shot('99_error'); } catch {} }
 ws?.close(); web.close(); chrome.kill(); await sleep(500);
 rmSync(prof, { recursive: true, force: true, maxRetries: 5 });
+writeFileSync(join(outDir, 'index.json'), JSON.stringify(Object.entries(TITLES).map(([f, title]) => ({ file: f + '.png', title })), null, 1) + '\n'); // 화면 보드 제목
 if (fail) console.error('중단:', fail.message);
 const bad = checks.filter((x) => !x).length;
 console.log(fail || bad ? `${bad} FAILED` : `ALL PASS ${checks.length}`);

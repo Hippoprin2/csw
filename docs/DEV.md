@@ -260,4 +260,6 @@
 - 결제 연동 때 바꿀 곳: `SubscribeSheet`의 `notReady`(구독·복원), `PLANS`의 가격(스토어에서 읽기), 결제 뒤 `reloadAccess()`
 - 알림 예약은 한 번에 하나씩 실행(`queue`) — 겹치면 같은 알림이 두 번 잡힘
 - 테스트(서버 안 씀): `TZ=Asia/Seoul node --experimental-strip-types scripts/test_subscription_logic.mjs`, 화면 28개 확인 `scripts/check_subscribe.mjs <웹 빌드> <outdir>`(Supabase 요청을 전부 가짜 응답으로 → 운영 DB에 안 씀)
+- 화면 보드의 '구독' 묶음 = `check_subscribe.mjs` 결과(`design/screens/subscribe/`, `index.json`). 설정 화면 캡처 `15_settings.png`도 여기서 가져옴 — 운영 DB에 임시 계정을 만드는 `capture_screens.py`는 돌리지 않음
+- 배포 속도: `board.py`의 `upload()`가 파일을 6개씩 동시에 올리고 토큰을 5분 재사용(전에는 파일마다 토큰을 다시 확인해 웹 앱 배포가 약 18분), `deploy_web_app.py`도 같이 씀
 - 폰 확인 남음: 이틀 전 알림 실제 도착, 시트 → 약관 화면 이동(iOS)

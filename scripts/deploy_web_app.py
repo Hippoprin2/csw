@@ -3,7 +3,7 @@
 실제 Supabase(csw)에 붙음. 지금 작업 트리(커밋 안 된 변경 포함)를 그대로 빌드하니, 올리기 전에 tsc 확인 권장.
 사용: python3 scripts/deploy_web_app.py [--local]   (--local: 빌드만, mobile/dist)
 첫 실행 때 배포 주소를 Supabase Auth uri_allow_list에 추가(카카오 로그인 복귀용)."""
-import base64, hashlib, json, pathlib, shutil, subprocess, sys, time, urllib.request, urllib.error
+import base64, json, pathlib, shutil, subprocess, sys, time, urllib.request, urllib.error
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOBILE = ROOT / "mobile"
@@ -24,7 +24,7 @@ if "--local" in sys.argv:
     sys.exit()
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from board import call  # Vercel REST 호출 재사용 (deploy_prototype.py는 board.py 호환 껍데기가 됨)
+from board import call, upload  # Vercel REST 호출 재사용 (deploy_prototype.py는 board.py 호환 껍데기가 됨)
 
 s, r = call("GET", f"/v9/projects/{NAME}")
 if s != 200:
@@ -33,12 +33,7 @@ if s != 200:
 pid = r["id"]
 call("PATCH", f"/v9/projects/{pid}", {"ssoProtection": None})
 
-entries = []
-for p in files:
-    data = p.read_bytes(); sha = hashlib.sha1(data).hexdigest()
-    s, r = call("POST", "/v2/files", raw=data, headers={"x-vercel-digest": sha, "Content-Type": "application/octet-stream"})
-    assert s < 300, r
-    entries.append({"file": str(p.relative_to(DIST)), "sha": sha, "size": len(data)})
+entries = upload(DIST, [str(p.relative_to(DIST)) for p in files])
 s, r = call("POST", "/v13/deployments", {"name": NAME, "project": pid, "target": "production", "files": entries,
                                          "projectSettings": {"framework": None}})
 assert s < 300, r

@@ -9,7 +9,7 @@
   python3 scripts/capture_screens.py https://csw-app-web.vercel.app
   node scripts/capture_onboarding.mjs design/screens/onboarding https://csw-app-web.vercel.app
 """
-import datetime, hashlib, html, json, os, pathlib, subprocess, sys, time
+import datetime, hashlib, html, json, os, pathlib, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = pathlib.Path(os.environ.get('TMPDIR', '/tmp')) / 'csw-board'
@@ -96,16 +96,31 @@ details{{margin:22px 4px 40px}} summary{{font-size:14px;margin:0 12px;color:#6b6
 TEAM, NAME = 'team_MSzBYrXIhnKEz4uV6OF0WmQe', 'csw-prototype'
 
 
-def call(method, path, body=None, raw=None, headers=None):
-    import urllib.error, urllib.request
+_tok, _tok_at, _tok_lock = None, 0.0, threading.Lock()
+
+
+def token():
+    """Vercel 토큰. 확인 요청이 느려서 5분 동안 재사용, 동시에 불러도 갱신은 한 번만(겹치면 로그아웃될 수 있음)."""
+    global _tok, _tok_at
+    with _tok_lock:
+        if not _tok or time.time() - _tok_at > 300:
+            _tok, _tok_at = _read_token(), time.time()
+        return _tok
+
+
+def _read_token():
     sys.path[:0] = [os.path.expanduser('~/.hermes/scripts'), os.path.expanduser('~/.hermes/cache/scratch')]
     try:
         from vercel_auth import get_token
-        tok = get_token()
+        return get_token()
     except ImportError:
-        tok = json.load(open(os.path.expanduser('~/Library/Application Support/com.vercel.cli/auth.json')))['token']
+        return json.load(open(os.path.expanduser('~/Library/Application Support/com.vercel.cli/auth.json')))['token']
+
+
+def call(method, path, body=None, raw=None, headers=None):
+    import urllib.error, urllib.request
     url = f"https://api.vercel.com{path}{'&' if '?' in path else '?'}teamId={TEAM}"
-    h = {'Authorization': f'Bearer {tok}', **(headers or {})}
+    h = {'Authorization': f'Bearer {token()}', **(headers or {})}
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
     if raw is None and body is not None:
         h['Content-Type'] = 'application/json'
@@ -116,17 +131,25 @@ def call(method, path, body=None, raw=None, headers=None):
         return err.code, json.loads(err.read() or b'{}')
 
 
+def upload(base, names):
+    """파일들을 Vercel에 올리고 배포용 목록을 돌려줌. 하나씩 올리면 웹 앱(약 250개)이 10분 넘게 걸려 6개씩 동시에."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(f):
+        data = (base / f).read_bytes()
+        sha = hashlib.sha1(data).hexdigest()
+        s, r = call('POST', '/v2/files', raw=data, headers={'x-vercel-digest': sha, 'Content-Type': 'application/octet-stream'})
+        assert s < 300, (f, r)
+        return {'file': f, 'sha': sha, 'size': len(data)}
+    with ThreadPoolExecutor(6) as ex:
+        return list(ex.map(one, names))
+
+
 def deploy(files):
     s, r = call('GET', f'/v9/projects/{NAME}')
     assert s == 200, r
     pid = r['id']
-    entries = []
-    for f in sorted(files):
-        data = (OUT / f).read_bytes()
-        sha = hashlib.sha1(data).hexdigest()
-        s, r = call('POST', '/v2/files', raw=data, headers={'x-vercel-digest': sha, 'Content-Type': 'application/octet-stream'})
-        assert s < 300, (f, r)
-        entries.append({'file': f, 'sha': sha, 'size': len(data)})
+    entries = upload(OUT, sorted(files))
     s, r = call('POST', '/v13/deployments', {'name': NAME, 'project': pid, 'target': 'production', 'files': entries,
                                              'projectSettings': {'framework': None}})
     assert s < 300, r

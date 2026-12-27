@@ -4,7 +4,8 @@
     {"title": "첫 실행 (가입은 첫 기록 축하 뒤)", "dir": "design/screens/onboarding", "files": ["o1_welcome", "o2_name", "o3_consent", "o4_first_win", "o5_celebrate", "o6_signup", "o7_room_gift", "o8_notif", "o10_login"]},
     {"title": "방 · 텃밭 · 마당", "dir": "design/screens", "files": ["05_room", "06_room_celebrate", "07_room_after", "08_garden", "09_yard_locked", "09_yard"]},
     {"title": "유리병 (기록 다시 보기)", "dir": "design/screens", "files": ["10_jar", "11_jar_search", "12_jar_search_result", "13_jar_detail"]},
-    {"title": "꾸미기 · 설정 · 도움", "dir": "design/screens", "files": ["14_shop", "15_settings", "15b_settings_delete1", "15c_settings_delete2", "16_help"]}
+    {"title": "꾸미기 · 설정 · 도움", "dir": "design/screens", "files": ["14_shop", "15_settings", "15b_settings_delete1", "15c_settings_delete2", "16_help"]},
+    {"title": "구독 (결제 연결 전 · 가짜 데이터로 캡처)", "dir": "design/screens/subscribe", "files": ["1_settings_trial", "2_sheet_trial", "3_home_ended", "4_sheet_ended", "5_sheet_annual", "7_not_ready", "8_settings_monthly", "9_settings_annual", "10_settings_cancelled", "11_settings_grace", "12_settings_none"]}
   ],
   "mocks": [
     {
@@ -18,11 +19,11 @@
     },
     {
       "title": "구독 시트 (14일 무료 뒤 · 무료 기간 중 미리 구독)",
-      "status": "decided",
+      "status": "built",
       "date": "2026-11-17",
       "thread": "유료화 · 첫 화면",
       "decisions": "P1~P3, Y3(월·연 같은 무게), O7-A 확정",
-      "note": "결제 연동(RevenueCat) 때 만듦. 가입 직후 무료 안내 시트(sheet1 ①)는 O6-A로 없어지고 가입 시트 아래 한 줄로 바뀜 — 그건 이미 앱에 있음",
+      "note": "2026-12-27 앱 화면 구현(웹 테스트판 반영). 구독·구매 복원 버튼의 실제 결제는 RevenueCat 연동 때 붙임. 시안의 환불 문구는 옛 문구, 가입 직후 무료 안내 시트(sheet1 ①)는 O6-A로 없어짐",
       "images": ["design/monetization/sheet2.png", "design/onboarding/sheet5.png", "design/monetization/sheet1.png"]
     },
     {
