@@ -8,7 +8,9 @@ import { Image } from 'expo-image';
 import { THUMBS } from '@/data/world';
 import { api, friendlyError } from '@/lib/api';
 import { track } from '@/lib/analytics';
+import { thumbUrl } from '@/lib/motions';
 import { useApp } from '@/state/app';
+import { Icon } from '@/ui/Icon';
 import { H, Price, Seeds, Sub } from '@/ui/kit';
 import { C, R, TAB_SPACE } from '@/ui/theme';
 
@@ -81,6 +83,14 @@ export default function Shop() {
           기록할 때마다 씨앗 3개. 산 물건은 {profile?.pet_name ?? '단짝'} 방 제자리에 놓여요. 같은 자리 물건은 눌러서 바꿔 놓을 수 있어요.
         </Sub>
         {err ? <Text style={st.err}>{err}</Text> : null}
+        <Pressable onPress={() => router.push('/maker')} style={({ pressed }) => [st.maker, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button" accessibilityLabel="동작 만들기">
+          <Image source={{ uri: thumbUrl({ id: 'hike_walk', ver: 1 }) }} style={st.makerImg} contentFit="contain" accessibilityIgnoresInvertColors />
+          <View style={{ flex: 1 }}>
+            <Text style={st.makerTitle}>동작 만들기</Text>
+            <Text style={st.makerSub}>{profile?.pet_name ?? '단짝'}에게 새 동작을 가르쳐 줘</Text>
+          </View>
+          <Icon name="chevronRight" size={18} color={C.accentInk} />
+        </Pressable>
         <View style={st.grid}>
           {roomItems.map((it) => {
             const own = ownedMap.has(it.id);
@@ -127,6 +137,10 @@ export default function Shop() {
 
 const st = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: C.bg, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  maker: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.accentBg, borderRadius: R.card, paddingVertical: 10, paddingHorizontal: 16, marginBottom: 14 },
+  makerImg: { width: 60, height: 76 },
+  makerTitle: { fontSize: 16, fontWeight: '800', color: C.ink },
+  makerSub: { fontSize: 13, color: C.muted, marginTop: 3 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   item: { width: '31%', flexGrow: 1, backgroundColor: C.card, borderRadius: R.card, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center' },
   thumb: { width: 72, height: 72, marginBottom: 6 },

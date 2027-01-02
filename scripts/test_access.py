@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""기록 권한·구독 라이프사이클 테스트 (2026-11-18 DB 검토 B1~B7).
-무료 중 → 무료 끝 → 구독 → 만료 → 재구독, 테스터 예외, 끝나도 되는 것(고치기·☆·삭제·심기), 권한 없는 계정으로 익명 기록 옮기기(B5),
+"""기록 무료·동작 만들기·구독 라이프사이클 테스트 (2026-11-18 DB 검토 B1~B7 → 2027-01-02 기록 계속 무료 K0·K3).
+구독 없이 기록·첫 동작 → 구독 → 만료 → 재구독, 테스터 예외, 구독 없는 계정으로 익명 기록 옮기기,
 계정 삭제 뒤 결제 기록 보관(B2). 구독 줄은 웹훅 대신 service_role로 직접 넣음.
 사용: python3 scripts/test_access.py   (test_anon.py와 같은 준비 필요)
 """
@@ -39,62 +39,66 @@ def anon():
 try:
     T, U = temp_user(); made.append(U)
     p = svc('GET', f'/rest/v1/profiles?id=eq.{U}&select=*')[1][0]
-    te = datetime.fromisoformat(p['trial_ends_at'])
-    tk = te.astimezone(KST)
-    check('무료 끝 = KST 자정', (tk.hour, tk.minute, tk.second) == (0, 0, 0), tk)
-    check('무료 끝 = 가입 + 14일인 날의 끝', tk.date() == (datetime.fromisoformat(p['signed_up_at']).astimezone(KST) + timedelta(days=15)).date(), (p['signed_up_at'], tk))
     st = rpc(T, 'access_state')[1]
-    check('무료 중: access_state.access', st.get('access') is True and st.get('tester') is False, st)
-    s, r = win(T); check('무료 중: 기록 됨', s == 200, (s, r))
+    check('구독 없음: access_state.access false', st.get('access') is False and st.get('tester') is False, st)
+    s, r = win(T); check('구독 없음: 기록 됨 (기록은 무료, K0)', s == 200, (s, r))
     w1 = r['win']['id']
 
-    # 무료 끝 → 새 기록만 잠김 (B7-B: 어제 기록도 잠김)
-    set_trial(U, now() - timedelta(minutes=1))
-    s, r = win(T); check('무료 끝: 오늘 기록 거절 (subscription_required)', s >= 400 and 'subscription_required' in str(r), (s, r))
+    # 예전 무료 14일이 지난 계정도 기록은 그대로 됨. 첫 동작은 무료, 둘째부터 구독 (K3)
+    set_trial(U, now() - timedelta(days=30))
     yday = (datetime.now(KST).date() - timedelta(days=1)).isoformat()
-    s, r = win(T, d=yday); check('무료 끝: 어제 기록도 거절 (B7-B)', s >= 400 and 'subscription_required' in str(r), (s, r))
-    check('무료 끝: access_state.access false', rpc(T, 'access_state')[1].get('access') is False)
-    s, r = rpc(T, 'edit_win', {'p_id': w1, 'p_text': '물 두 잔', 'p_category': 'eat'}); check('무료 끝: 고치기는 됨', s == 200, (s, r))
-    s, r = rpc(T, 'set_win_note', {'p_id': w1, 'p_note': '시원했다'}); check('무료 끝: 메모는 됨', s == 200, (s, r))
-    s, r = rpc(T, 'set_win_star', {'p_id': w1, 'p_on': True}); check('무료 끝: ☆는 됨', s == 200, (s, r))
-    s, r = rpc(T, 'plant', {'p_slot': 1, 'p_crop': 'sweet_potato'}); check('무료 끝: 심기는 됨', s == 200, (s, r))
+    s, r = win(T, d=yday); check('구독 없음: 어제 기록도 됨', s == 200, (s, r))
+    teach = lambda w, c='hike_walk', t=T: rpc(t, 'teach_motion', {'p_clip': c, 'p_word': w})
+    s, r = teach('등산'); check('첫 동작은 무료', s == 200 and r.get('word') == '등산', (s, r))
+    mid = r.get('id')
+    s, r = teach('테니스', 'tennis_hop'); check('둘째 동작은 subscription_required', s >= 400 and 'subscription_required' in str(r), (s, r))
+    s, r = rpc(T, 'change_motion', {'p_id': mid, 'p_clip': 'tennis_hop', 'p_word': '테니스'}); check('무료 동작 바꾸기는 됨', s == 200, (s, r))
+    s, r = req('GET', '/rest/v1/maker_clips?select=id', token=T); check('고를 수 있는 조합 읽기', s == 200 and len(r) >= 36, (s, r))
+    s, r = req('POST', '/rest/v1/user_motions', {'user_id': U, 'clip_id': 'mic_sway', 'word': 'x'}, token=T); check('동작 표에 직접 넣기 불가', s >= 400, s)
+    s, r = rpc(T, 'apply_subscription_event', {'p_event': {}}); check('앱에서 결제 알림 함수 호출 불가', s >= 400, s)
+    s, r = rpc(T, 'edit_win', {'p_id': w1, 'p_text': '물 두 잔', 'p_category': 'eat'}); check('구독 없음: 고치기는 됨', s == 200, (s, r))
+    s, r = rpc(T, 'set_win_note', {'p_id': w1, 'p_note': '시원했다'}); check('구독 없음: 메모는 됨', s == 200, (s, r))
+    s, r = rpc(T, 'set_win_star', {'p_id': w1, 'p_on': True}); check('구독 없음: ☆는 됨', s == 200, (s, r))
+    s, r = rpc(T, 'plant', {'p_slot': 1, 'p_crop': 'sweet_potato'}); check('구독 없음: 심기는 됨', s == 200, (s, r))
     s, r = req('GET', f'/rest/v1/subscriptions?select=*', token=T); check('구독 이력: 본인 것만 읽기(아직 없음)', s == 200 and r == [], (s, r))
 
-    # 구독 → 기록 됨
+    # 구독 → 더 가르침
     sub(U, now() - timedelta(days=1), now() + timedelta(days=29), tx='1')
-    s, r = win(T, '구독 첫 기록'); check('구독 중: 기록 됨', s == 200, (s, r))
+    s, r = teach('기타', 'guitar_sit'); check('구독 중: 더 가르침', s == 200, (s, r))
     st = rpc(T, 'access_state')[1]; check('구독 중: access_state에 만료일·상태', st.get('access') and st.get('sub_status') == 'active' and st.get('sub_expires_at'), st)
     s, r = svc('PATCH', f'/rest/v1/subscriptions?user_id=eq.{U}', {'status': 'cancelled'})
-    s, r = win(T, '해지했지만 기간 남음'); check('해지(자동 갱신 끔)해도 기간 끝까지 기록 됨', s == 200, (s, r))
+    s, r = teach('노래', 'mic_sway'); check('해지(자동 갱신 끔)해도 기간 끝까지 가르침', s == 200, (s, r))
     s, r = req('POST', '/rest/v1/subscriptions', {'user_id': U, 'store': 'test', 'product_id': 'x', 'original_transaction_id': 'x', 'transaction_id': 'x',
         'period_start': iso(now()), 'expires_at': iso(now() + timedelta(days=365)), 'status': 'active'}, token=T)
     check('구독 줄 앱에서 직접 insert 불가', s >= 400, s)
     s, r = req('PATCH', f'/rest/v1/subscriptions?user_id=eq.{U}', {'expires_at': iso(now() + timedelta(days=999))}, token=T)
     check('구독 줄 앱에서 직접 수정 불가', s >= 400 or r == [], (s, r))
 
-    # 만료 → 잠김, 결제 유예 → 됨, 환불 → 잠김
+    # 만료 → 새로 가르치기만 멈춤(기록·가르친 동작은 그대로), 결제 유예 → 됨, 환불 → 멈춤
     svc('PATCH', f'/rest/v1/subscriptions?user_id=eq.{U}', {'status': 'expired', 'expires_at': iso(now() - timedelta(minutes=1))})
-    s, r = win(T); check('구독 만료: 기록 거절', s >= 400 and 'subscription_required' in str(r), (s, r))
+    s, r = teach('우산', 'umbrella_walk'); check('구독 만료: 새 동작 거절', s >= 400 and 'subscription_required' in str(r), (s, r))
+    s, r = win(T, '만료 뒤'); check('구독 만료: 기록 됨', s == 200, (s, r))
+    s, r = req('GET', '/rest/v1/user_motions?select=word', token=T); check('구독 만료: 가르친 동작 그대로', s == 200 and len(r) == 3, (s, r))
     sub(U, now() - timedelta(minutes=1), now() + timedelta(days=16), status='grace', tx='2')
-    s, r = win(T, '유예 중'); check('결제 유예: 기록 됨', s == 200, (s, r))
+    s, r = teach('우산', 'umbrella_walk'); check('결제 유예: 가르침', s == 200, (s, r))
     svc('PATCH', f'/rest/v1/subscriptions?transaction_id=eq.tx-{U[:8]}-2', {'status': 'refunded'})
-    s, r = win(T); check('환불: 기록 거절', s >= 400 and 'subscription_required' in str(r), (s, r))
+    s, r = teach('사진', 'camera_sit'); check('환불: 새 동작 거절', s >= 400 and 'subscription_required' in str(r), (s, r))
 
     # 재구독 → 새 줄, 이력 그대로
     sub(U, now(), now() + timedelta(days=30), tx='3')
-    s, r = win(T, '다시 구독'); check('재구독: 기록 됨', s == 200, (s, r))
+    s, r = teach('사진', 'camera_sit'); check('재구독: 가르침', s == 200, (s, r))
     rows = req('GET', '/rest/v1/subscriptions?select=transaction_id,status&order=id', token=T)[1]
     check('재구독: 이전 이력 3줄 그대로', [x['status'] for x in rows] == ['expired', 'refunded', 'active'], rows)
 
-    # 테스터 예외: 무료 끝·구독 없어도 기록 됨
+    # 테스터 예외: 구독 없어도 여러 개
     T2, U2 = temp_user(); made.append(U2)
-    set_trial(U2, now() - timedelta(days=1))
-    s, r = win(T2); check('테스터 아님 + 무료 끝: 거절', s >= 400, (s, r))
+    teach('등산', t=T2)
+    s, r = teach('노래', 'mic_sway', T2); check('테스터 아님: 둘째 거절', s >= 400, (s, r))
     svc('POST', '/rest/v1/testers', {'user_id': U2})
-    s, r = win(T2); check('테스터: 무료 끝나도 기록 됨', s == 200, (s, r))
+    s, r = teach('노래', 'mic_sway', T2); check('테스터: 여러 개', s == 200, (s, r))
     svc('DELETE', f'/rest/v1/testers?user_id=eq.{U2}')
 
-    # B5: 권한 없는 계정으로 익명 기록 옮기면 기록만, 씨앗(= 기록한 날 수)은 안 옮김
+    # 구독 없는 계정으로 익명 기록 옮기기: 기록과 씨앗을 같이 옮김 (기록이 무료라 B5 제한이 없어짐)
     set_trial(U2, now() - timedelta(days=1))
     rpc(T2, 'give_consent', {'p_version': '2026-11-18', 'p_onboard': True})  # 이미 쓰던 계정 (새 계정 선물 대상 아님)
     bal_before = rpc(T2, 'seed_balance')[1]
@@ -102,8 +106,8 @@ try:
     rpc(TA, 'give_consent', {'p_version': '2026-11-18'})
     s, r = win(TA, '익명으로 우회'); check('익명: 기록 1개', s == 200, (s, r))
     s, r = req('POST', '/functions/v1/claim-anon', {'anon_token': TA}, token=T2)
-    check('권한 없는 계정으로 옮기기: 기록은 옮김, 씨앗은 안 옮김', s == 200 and r.get('moved') == 1 and r.get('seeds_moved') is False, (s, r))
-    check('권한 없는 계정: 씨앗 그대로', rpc(T2, 'seed_balance')[1] == bal_before, (bal_before, rpc(T2, 'seed_balance')[1]))
+    check('구독 없는 계정으로 옮기기: 기록·씨앗 같이', s == 200 and r.get('moved') == 1 and r.get('seeds_moved') is True, (s, r))
+    check('구독 없는 계정: 기록 1개의 씨앗 3개가 늘어남', rpc(T2, 'seed_balance')[1] == bal_before + 3, (bal_before, rpc(T2, 'seed_balance')[1]))
     texts = [w['text'] for w in req('GET', '/rest/v1/wins?select=text', token=T2)[1]]
     check('옮긴 기록은 남음', '익명으로 우회' in texts, texts)
 

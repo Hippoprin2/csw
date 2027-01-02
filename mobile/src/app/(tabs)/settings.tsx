@@ -7,7 +7,7 @@ import { api, friendlyError } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { CATS } from '@/lib/categories';
 import { askPermission } from '@/lib/notifications';
-import { PLANS, activeSub, dayLabel, expiryDay, inTrial, planOf, trialEndDay } from '@/lib/subscription';
+import { PLANS, activeSub, dayLabel, expiryDay, planOf } from '@/lib/subscription';
 import { useApp } from '@/state/app';
 import { Icon } from '@/ui/Icon';
 import { Btn, H } from '@/ui/kit';
@@ -48,7 +48,7 @@ function Row({ label, onPress, right, danger }: { label: string; onPress?: () =>
   );
 }
 
-// 구독 묶음 (MONETIZATION 5장 2번): 무료 중 = 날짜만 조용히 / 구독 중 = 요금제·다음 결제·관리 / 둘 다 아니면 둘러보기
+// 구독 묶음 (MONETIZATION 5장 2번): 구독 중 = 요금제·다음 결제·관리 / 아니면 둘러보기. 기록은 늘 무료
 function SubscriptionGroup({ onBrowse }: { onBrowse: () => void }) {
   const { access } = useApp();
   if (!access) return null; // 못 읽었으면 틀린 상태를 보여주지 않게 숨김
@@ -69,8 +69,7 @@ function SubscriptionGroup({ onBrowse }: { onBrowse: () => void }) {
         </Group>
       ) : (
         <Group>
-          <Row label={inTrial(access) ? `${dayLabel(trialEndDay(access.trial_ends_at!))}까지 무료로 쓰는 중`
-            : access.tester ? '테스트 계정이라 무료로 쓰는 중' : '지금은 구독 없이 쓰는 중'} />
+          <Row label={access.tester ? '테스트 계정이라 구독 없이 다 쓰는 중' : '지금은 구독 없이 쓰는 중'} />
           <Row label="구독 둘러보기" onPress={onBrowse} />
         </Group>
       )}
@@ -197,9 +196,9 @@ export default function Settings() {
         onConfirm={() => setStep('wins2')} onCancel={() => setStep(null)} />
       <Confirm visible={step === 'wins2'} title="정말 지울까?" body="지운 기록은 되돌릴 수 없어. 먼저 내보내기로 저장해둘 수 있어." confirm="모두 지우기" danger
         onConfirm={deleteAllWins} onCancel={() => setStep(null)} />
-      {/* 2026-11-30 D1·D2: 바로 삭제 + '먼저 내보내기'(내보낸 뒤 창은 그대로) + 재가입 무료 없음 안내(가입한 계정만) */}
+      {/* 2026-11-30 D1·D2: 바로 삭제 + '먼저 내보내기'(내보낸 뒤 창은 그대로) */}
       <Confirm visible={step === 'acct1'} title="계정을 삭제할까?"
-        body={`기록, 단짝, 방, 씨앗이 모두 바로 삭제돼.\n구독 중이라면 계정을 지워도 결제는 멈추지 않아. 구독 관리에서 먼저 해지해 줘.${profile?.signed_up_at ? '\n1년 안에 다시 가입하면 무료 기간은 다시 없어.' : ''}`}
+        body={`기록, 단짝, 방, 씨앗이 모두 바로 삭제돼.\n구독 중이라면 계정을 지워도 결제는 멈추지 않아. 구독 관리에서 먼저 해지해 줘.`}
         confirm="다음" danger
         link={[{ title: '먼저 내보내기', onPress: exportAll }, { title: '구독 관리 열기', onPress: () => Linking.openURL(SUBSCRIPTIONS_URL) }]}
         onConfirm={() => setStep('acct2')} onCancel={() => setStep(null)} />

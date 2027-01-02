@@ -41,6 +41,7 @@ function Gate() {
       <Stack.Protected guard={onboarded}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="help" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="maker" />
         <Stack.Screen name="jar/[no]" />
         <Stack.Screen name="jar/search" />
         <Stack.Screen name="jar/list/[f]" />

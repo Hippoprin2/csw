@@ -18,7 +18,9 @@ import type { Category } from '@/lib/categories';
 // - 탭 반응(tap_fart_hop): 600x800보다 큰 캔버스 클립. 같은 px 배율로 canvas 크기에 그리고 feet를 대기 발 위치에 맞춤,
 //   mirror = 좌우 뒤집기(지금 쓰는 곳 없음, 구르기 삭제 2026-11-17). 단짝 몸(대기 포스터 알파 범위)만 탭 영역 — 여백 탭은 아래로 통과
 export type PetKind = Category | 'sit' | 'eat_strawberry' | 'drink' | 'cook' | 'tap_fart_hop'; // drink·cook = '잘 먹기' 세부 동작 (eatVariant)
-export type PetAction = { kind: PetKind; key: number; mirror?: boolean } | null;
+// remote: 사용자가 가르친 동작(서버 저장소 클립). 못 받으면 kind의 기본 동작으로 축하. strict면 대신 하지 않고 끝냄(만들기 미리 보기)
+export type RemoteClip = { uri: string; ms: number; strict?: boolean };
+export type PetAction = { kind: PetKind; key: number; mirror?: boolean; remote?: RemoteClip } | null;
 // 대기 포스터에서 단짝 몸이 차지하는 범위 (600x800 기준 x 148~460, y 160~722) → 탭 영역
 const BODY = { l: 148 / 600, r: 460 / 600, t: 160 / 800, b: 722 / 800 };
 
@@ -42,7 +44,8 @@ function prefetchClips() {
   }
 }
 
-function sequence(kind: PetKind, space: 'room' | 'garden'): { clip: ClipKey; ms: number }[] {
+type Part = { clip: ClipKey; ms: number; uri?: string };
+function sequence(kind: PetKind, space: 'room' | 'garden'): Part[] {
   if (space === 'garden') return [{ clip: 'garden_cheer', ms: PET_CLIPS.garden_cheer.durationMs }];
   if (kind === 'sit' || kind === 'endure') {
     return [
@@ -61,10 +64,13 @@ export function Pet({ action, size = 200, space = 'room', onDone, onTap }: { act
   const [prog, setProg] = useState({ key: -1, step: 0 });
   const [shownKey, setShownKey] = useState('');
 
-  const seq = action ? sequence(action.kind, space) : [];
+  const [failedKey, setFailedKey] = useState(-1); // 가르친 동작 클립을 못 받은 동작 key
+  const remote = action?.remote && failedKey !== action.key ? action.remote : null;
+  const seq: Part[] = !action ? [] : remote ? [{ clip: 'idle', ms: remote.ms, uri: remote.uri }]
+    : action.remote?.strict ? [] : sequence(action.kind, space);
   const step = action && prog.key === action.key ? prog.step : 0;
   const cur = action && step < seq.length ? seq[step] : null;
-  const overlayKey = cur && action ? `${action.key}-${step}` : '';
+  const overlayKey = cur && action ? `${action.key}-${step}${cur.uri ? 'r' : ''}` : '';
   const overlayVisible = !!overlayKey && shownKey === overlayKey;
 
   useEffect(prefetchClips, []);
@@ -73,15 +79,16 @@ export function Pet({ action, size = 200, space = 'room', onDone, onTap }: { act
   // 첫 프레임이 뜨기 전: 너무 오래 걸릴 때만 건너뜀 / 뜬 뒤: 클립 길이만큼 보여주고 넘김
   const curMs = cur?.ms ?? 0;
   const actionKey = action?.key ?? -1;
+  const isRemote = !!cur?.uri;
   useEffect(() => {
     if (actionKey < 0 || !curMs) return;
     const wait = overlayVisible ? curMs + END_GRACE_MS : LOAD_GIVE_UP_MS;
-    const t = setTimeout(() => setProg({ key: actionKey, step: step + 1 }), wait);
+    const t = setTimeout(() => (isRemote && !overlayVisible ? setFailedKey(actionKey) : setProg({ key: actionKey, step: step + 1 })), wait);
     return () => clearTimeout(t);
-  }, [actionKey, curMs, step, overlayVisible]);
+  }, [actionKey, curMs, step, overlayVisible, isRemote]);
 
   // 동작이 다 끝나면 알림 (방 기록 줌 복귀용)
-  const finished = !!action && seq.length > 0 && step >= seq.length;
+  const finished = !!action && step >= seq.length;
   useEffect(() => {
     if (finished) onDone?.(actionKey);
   }, [finished, actionKey, onDone]);
@@ -115,7 +122,7 @@ export function Pet({ action, size = 200, space = 'room', onDone, onTap }: { act
       {cur && (
         <Image
           key={overlayKey}
-          source={PET_CLIPS[cur.clip].source}
+          source={cur.uri ? { uri: cur.uri } : PET_CLIPS[cur.clip].source}
           style={clipBox(cur.clip, action?.mirror)} /* 투명 배경이라 로딩 중엔 아래 대기가 비쳐 보임. opacity 0으로 숨기면 웹에서 lazy 로딩이 멈춤 */
           contentFit="contain"
           autoplay
@@ -123,6 +130,7 @@ export function Pet({ action, size = 200, space = 'room', onDone, onTap }: { act
           cachePolicy="disk" /* 디스크만: 다시 받지 않되 매번 첫 프레임부터 디코딩 (memory는 재생 위치 공유 위험) */
           onDisplay={() => setShownKey(overlayKey)}
           onLoad={() => setShownKey(overlayKey)}
+          onError={() => { if (cur.uri) setFailedKey(actionKey); }}
         />
       )}
       {onTap && (

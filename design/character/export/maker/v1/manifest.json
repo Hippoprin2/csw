@@ -1,0 +1,312 @@
+{
+ "props": [
+  {
+   "id": "hike",
+   "name": "배낭·지팡이"
+  },
+  {
+   "id": "tennis",
+   "name": "라켓"
+  },
+  {
+   "id": "paint",
+   "name": "붓·팔레트"
+  },
+  {
+   "id": "guitar",
+   "name": "기타"
+  },
+  {
+   "id": "camera",
+   "name": "카메라"
+  },
+  {
+   "id": "weight",
+   "name": "아령"
+  },
+  {
+   "id": "mic",
+   "name": "마이크"
+  },
+  {
+   "id": "umbrella",
+   "name": "우산"
+  }
+ ],
+ "moves": [
+  {
+   "id": "stand",
+   "name": "가만히 서기"
+  },
+  {
+   "id": "walk",
+   "name": "걷기"
+  },
+  {
+   "id": "hop",
+   "name": "뛰기"
+  },
+  {
+   "id": "sit",
+   "name": "앉기"
+  },
+  {
+   "id": "sway",
+   "name": "몸 흔들기"
+  }
+ ],
+ "clips": [
+  {
+   "id": "hike_stand",
+   "prop": "hike",
+   "move": "stand",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "hike_walk",
+   "prop": "hike",
+   "move": "walk",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "hike_hop",
+   "prop": "hike",
+   "move": "hop",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "hike_sit",
+   "prop": "hike",
+   "move": "sit",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "hike_sway",
+   "prop": "hike",
+   "move": "sway",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "tennis_stand",
+   "prop": "tennis",
+   "move": "stand",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "tennis_walk",
+   "prop": "tennis",
+   "move": "walk",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "tennis_hop",
+   "prop": "tennis",
+   "move": "hop",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "tennis_sway",
+   "prop": "tennis",
+   "move": "sway",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "paint_stand",
+   "prop": "paint",
+   "move": "stand",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "paint_walk",
+   "prop": "paint",
+   "move": "walk",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "paint_sit",
+   "prop": "paint",
+   "move": "sit",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "paint_sway",
+   "prop": "paint",
+   "move": "sway",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "guitar_stand",
+   "prop": "guitar",
+   "move": "stand",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "guitar_walk",
+   "prop": "guitar",
+   "move": "walk",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "guitar_hop",
+   "prop": "guitar",
+   "move": "hop",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "guitar_sit",
+   "prop": "guitar",
+   "move": "sit",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "guitar_sway",
+   "prop": "guitar",
+   "move": "sway",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "camera_stand",
+   "prop": "camera",
+   "move": "stand",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "camera_walk",
+   "prop": "camera",
+   "move": "walk",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "camera_hop",
+   "prop": "camera",
+   "move": "hop",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "camera_sit",
+   "prop": "camera",
+   "move": "sit",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "camera_sway",
+   "prop": "camera",
+   "move": "sway",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "weight_stand",
+   "prop": "weight",
+   "move": "stand",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "weight_walk",
+   "prop": "weight",
+   "move": "walk",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "weight_sit",
+   "prop": "weight",
+   "move": "sit",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "weight_sway",
+   "prop": "weight",
+   "move": "sway",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "mic_stand",
+   "prop": "mic",
+   "move": "stand",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "mic_walk",
+   "prop": "mic",
+   "move": "walk",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "mic_hop",
+   "prop": "mic",
+   "move": "hop",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "mic_sit",
+   "prop": "mic",
+   "move": "sit",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "mic_sway",
+   "prop": "mic",
+   "move": "sway",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "umbrella_stand",
+   "prop": "umbrella",
+   "move": "stand",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "umbrella_walk",
+   "prop": "umbrella",
+   "move": "walk",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "umbrella_hop",
+   "prop": "umbrella",
+   "move": "hop",
+   "duration_ms": 3500,
+   "ver": 1
+  },
+  {
+   "id": "umbrella_sway",
+   "prop": "umbrella",
+   "move": "sway",
+   "duration_ms": 3500,
+   "ver": 1
+  }
+ ]
+}

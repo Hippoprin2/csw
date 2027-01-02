@@ -1,11 +1,13 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { track } from '@/lib/analytics';
 import { legalInApp, openLegal } from '@/lib/legal';
-import { PLANS, dayLabel, inTrial, trialEndDay, type Plan } from '@/lib/subscription';
-import { kstToday } from '@/lib/dates';
+import { eulReul, eunNeun, euro } from '@/lib/josa';
+import type { Motion } from '@/lib/motions';
+import { buy, restore, storePrices, type BuyResult, type StorePrices } from '@/lib/purchases';
+import { PLANS, activeSub, type Plan } from '@/lib/subscription';
 import { useApp } from '@/state/app';
 
 import { Btn } from './kit';
@@ -16,20 +18,39 @@ const CANCEL_PATH = Platform.OS === 'android'
   ? 'Google Play 프로필 › 결제 및 정기 결제 › 정기 결제'
   : 'iPhone 설정 › Apple 계정 › 구독';
 
-// 구독 시트 (MONETIZATION 5장 5·6번, 시안 design/monetization/sheet2 · design/onboarding/sheet5)
-// 여는 곳은 둘뿐: 권한이 없을 때 홈 입력 알약, 설정 › 구독 둘러보기. 무료 기간 중이면 위쪽 문구만 다름(O7-A)
-// ⚠ 결제 연결 전 (2026-12-27): 구독·복원 버튼은 안내만 띄움 → RevenueCat 연동 때 notReady 자리를 바꾼다 (LAUNCH 4장)
-export function SubscribeSheet({ visible, onClose, from }: { visible: boolean; onClose: () => void; from: 'input' | 'settings' }) {
-  const { access } = useApp();
+// 구독 시트 (MONETIZATION 5-2장, 시안 design/monetization/maker/sheet3). 기록은 늘 무료, 구독 = 동작을 더 가르치기
+// 여는 곳은 둘뿐: 동작 만들기에서 둘째 동작을 '알려주기' 할 때, 설정 › 구독 둘러보기
+// 구독 권한은 서버가 결제 알림(웹훅)을 받아야 생김 → 산 뒤 잠깐 기다리며 확인
+const WAIT_TRIES = 12, WAIT_MS = 2000;
+const NOTES: Partial<Record<BuyResult, string>> = {
+  unavailable: '결제는 아직 준비 중이야.\n지금은 구독도 복원도 되지 않고, 돈도 나가지 않아.',
+  none: '복원할 구독을 찾지 못했어.\n구독한 Apple·Google 계정으로 로그인돼 있는지 봐 줘.',
+  pending: '결제 승인을 기다리는 중이야.\n승인되면 바로 쓸 수 있어.',
+  error: '결제가 끝나지 않았어. 잠시 뒤에 다시 해볼래?',
+};
+const LATE = '결제는 됐는데 확인이 조금 늦어지고 있어.\n잠시 뒤에 다시 열어 봐 줘.';
+
+export function SubscribeSheet({ visible, onClose, from, taught = [], next, onSubscribed, onReplace }: {
+  visible: boolean; onClose: () => void; from: 'maker' | 'settings';
+  taught?: Motion[]; next?: string; // maker: 이미 가르친 동작 / 지금 가르치려는 말
+  onSubscribed?: () => void; onReplace?: () => void;
+}) {
+  const { session, reloadAccess } = useApp();
+  const uid = session?.user.id;
   const [plan, setPlan] = useState<Plan>('monthly'); // 처음 선택은 월 (Y3)
+  const [prices, setPrices] = useState<StorePrices | null>(null);
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState<null | 'buy' | 'restore'>(null);
   const [away, setAway] = useState(false); // 약관을 보러 간 동안 시트(Modal)를 내림. 안 내리면 약관 화면 위에 남음
   const [was, setWas] = useState(visible);
   if (visible !== was) { // 열 때마다 처음 상태로 (렌더 중 파생: 이펙트 안 setState 금지 규칙)
     setWas(visible);
     if (visible) { setPlan('monthly'); setNote(''); setAway(false); }
   }
+  const open = useRef(visible); // 확인을 기다리는 사이 닫았으면 이어서 하지 않음
+  useEffect(() => { open.current = visible; }, [visible]);
   useEffect(() => { if (visible) track('paywall_viewed', { from }); }, [visible, from]);
+  useEffect(() => { if (visible && uid) storePrices(uid).then(setPrices); }, [visible, uid]);
   useFocusEffect(useCallback(() => { setAway(false); }, [])); // 약관에서 돌아오면 고르던 그대로 다시 보임
 
   const legal = (doc: 'terms' | 'privacy') => {
@@ -37,56 +58,77 @@ export function SubscribeSheet({ visible, onClose, from }: { visible: boolean; o
     setAway(true);
     setTimeout(() => openLegal(doc), 350);
   };
-  const notReady = () => setNote('결제는 아직 준비 중이야.\n지금은 구독도 복원도 되지 않고, 돈도 나가지 않아.');
 
-  const early = inTrial(access);
-  const P = PLANS[plan];
+  async function run(what: 'buy' | 'restore') {
+    if (!uid || busy) return;
+    setBusy(what); setNote('');
+    try {
+      const r = what === 'buy' ? await buy(uid, plan) : await restore(uid);
+      track('purchase_result', { what, result: r, ...(what === 'buy' ? { plan } : {}) });
+      if (r !== 'ok') { setNote(NOTES[r] ?? ''); return; } // 취소는 조용히
+      for (let i = 0; i < WAIT_TRIES; i++) {
+        if (activeSub(await reloadAccess())) {
+          if (!open.current) return;
+          if (onSubscribed) onSubscribed(); else onClose();
+          return;
+        }
+        await new Promise((done) => setTimeout(done, WAIT_MS));
+      }
+      setNote(LATE);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const P = { ...PLANS[plan], price: prices?.[plan]?.price ?? PLANS[plan].price };
+  const one = from === 'maker' && taught.length === 1 ? taught[0] : null;
+  const priceOf = (k: Plan) => prices?.[k]?.price ?? PLANS[k].price;
+  const perOf = (k: Plan) => (k === 'annual' && prices?.annual?.perMonth ? `1년 · 월 ${prices.annual.perMonth}꼴` : PLANS[k].per);
   return (
     <Sheet visible={visible && !away} onClose={onClose}>
-      <Text style={sheetSt.title}>{early ? '미리 구독할 수도 있어' : '기록을 이어가려면 구독이 필요해'}</Text>
-      {early ? (
-        <View style={[st.box, st.early]}>
+      <Text style={sheetSt.title}>{from === 'maker' ? '더 가르치려면 구독이 필요해' : '동작을 더 가르칠 수 있어'}</Text>
+      <Text style={[sheetSt.body, { marginBottom: 12 }]}>{from === 'maker' ? '' : '첫 동작은 무료야. '}구독하면 동작을 계속 더 만들 수 있어.</Text>
+      <View style={st.box}>
+        {one ? <Text style={st.boxOne}>{eunNeun(one.word)} 구독하지 않아도 그대로 네 거야</Text> : (
           <Text style={st.boxText}>
-            지금 구독하면 <Text style={st.strong}>오늘({dayLabel(kstToday())})부터 결제</Text>돼.{'\n'}
-            <Text style={st.strong}>{dayLabel(trialEndDay(access!.trial_ends_at!))}까지는</Text> 구독 안 해도 무료라, 그때 골라도 괜찮아.
+            구독하지 않아도 그대로야 · <Text style={st.keep}>기록하기·지난 기록</Text> · <Text style={st.keep}>방·텃밭·마당</Text> · <Text style={st.keep}>가르친 동작</Text>
           </Text>
-        </View>
-      ) : (
-        <View style={st.box}>
-          <Text style={st.boxText}>
-            구독하지 않아도 그대로야 · <Text style={st.keep}>지난 기록 보기·내보내기</Text> · <Text style={st.keep}>방·단짝·텃밭·마당</Text> · <Text style={st.keep}>가진 씨앗과 소품</Text>
-          </Text>
-        </View>
-      )}
+        )}
+      </View>
 
       <View style={st.plans} accessibilityRole="radiogroup">
         {(['monthly', 'annual'] as const).map((k) => {
           const on = plan === k;
           return (
             <Pressable key={k} onPress={() => setPlan(k)} style={[st.plan, on && st.planOn]} accessibilityRole="radio"
-              accessibilityState={{ checked: on }} accessibilityLabel={`${PLANS[k].name} ${PLANS[k].price}, ${PLANS[k].per}`}>
+              accessibilityState={{ checked: on }} accessibilityLabel={`${PLANS[k].name} ${priceOf(k)}, ${perOf(k)}`}>
               <Text style={st.planName}>{PLANS[k].name}</Text>
-              <Text style={st.planPrice}>{PLANS[k].price}</Text>
-              <Text style={st.planPer}>{PLANS[k].per}</Text>
+              <Text style={st.planPrice}>{priceOf(k)}</Text>
+              <Text style={st.planPer}>{perOf(k)}</Text>
               <View style={[st.radio, on && st.radioOn]} />
             </Pressable>
           );
         })}
       </View>
 
-      <Btn title={P.buy} onPress={notReady} />
+      <Btn title={`${plan === 'monthly' ? '월' : '연'} ${euro(P.price)} 구독하기`} onPress={() => run('buy')} loading={busy === 'buy'} disabled={busy === 'restore'} />
       {note ? <Text style={st.note} accessibilityLiveRegion="polite">{note}</Text> : null}
       <Text style={st.fine}>
         {P.every} 같은 날 자동 갱신 · 해지는 {CANCEL_PATH}{'\n'}
         결제한 금액과 남은 기간은 환불되지 않아요{'\n'}(법령에 따라 철회할 수 있는 경우는 제외)
       </Text>
       <View style={st.links}>
-        <Pressable onPress={notReady} hitSlop={8} accessibilityRole="button"><Text style={st.link}>구매 복원</Text></Pressable>
+        <Pressable onPress={() => run('restore')} disabled={!!busy} hitSlop={8} accessibilityRole="button"><Text style={st.link}>{busy === 'restore' ? '찾는 중…' : '구매 복원'}</Text></Pressable>
         <Text style={st.sep}>·</Text>
         <Pressable onPress={() => legal('terms')} hitSlop={8} accessibilityRole="link"><Text style={st.link}>이용약관</Text></Pressable>
         <Text style={st.sep}>·</Text>
         <Pressable onPress={() => legal('privacy')} hitSlop={8} accessibilityRole="link"><Text style={st.link}>개인정보처리방침</Text></Pressable>
       </View>
+      {one && next && onReplace ? (
+        <Pressable onPress={onReplace} disabled={!!busy} hitSlop={6} style={st.replace} accessibilityRole="button">
+          <Text style={st.replaceText}>구독 없이 {eulReul(one.word)} {euro(next)} 바꾸기</Text>
+        </Pressable>
+      ) : null}
       <Btn title="나중에" kind="ghost" onPress={onClose} />
     </Sheet>
   );
@@ -94,9 +136,8 @@ export function SubscribeSheet({ visible, onClose, from }: { visible: boolean; o
 
 const st = StyleSheet.create({
   box: { backgroundColor: C.card, borderRadius: R.card, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 14 },
-  early: { backgroundColor: C.notice },
   boxText: { fontSize: 13.5, lineHeight: 22, color: C.ink },
-  strong: { fontWeight: '800' },
+  boxOne: { fontSize: 14, fontWeight: '800', color: C.accentInk, textAlign: 'center' },
   keep: { fontWeight: '700', color: C.accentInk },
   plans: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   plan: { flex: 1, backgroundColor: C.card, borderRadius: R.card, padding: 12, borderWidth: 2, borderColor: C.card },
@@ -111,4 +152,6 @@ const st = StyleSheet.create({
   links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 8, marginBottom: 4 },
   link: { fontSize: 12, color: C.muted, textDecorationLine: 'underline' },
   sep: { fontSize: 12, color: C.muted },
+  replace: { alignItems: 'center', paddingVertical: 12 },
+  replaceText: { fontSize: 14, fontWeight: '800', color: C.accentInk, textAlign: 'center' },
 });

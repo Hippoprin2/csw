@@ -1,0 +1,58 @@
+[
+ {
+  "file": "1_shop_card.png",
+  "title": "꾸미기 · 동작 만들기 카드"
+ },
+ {
+  "file": "2_maker_first.png",
+  "title": "첫 동작 (무료)"
+ },
+ {
+  "file": "3_maker_pick.png",
+  "title": "소품을 바꾸면"
+ },
+ {
+  "file": "4_prop_ask.png",
+  "title": "찾는 소품이 없을 때"
+ },
+ {
+  "file": "5_maker_learned.png",
+  "title": "배운 동작"
+ },
+ {
+  "file": "6_home_motion.png",
+  "title": "기록하면 배운 동작으로"
+ },
+ {
+  "file": "7_sheet_second.png",
+  "title": "둘째 동작부터 구독"
+ },
+ {
+  "file": "8_not_ready.png",
+  "title": "결제 준비 중 안내"
+ },
+ {
+  "file": "9_after_buy.png",
+  "title": "구독 뒤 바로 배움"
+ },
+ {
+  "file": "10_maker_shared.png",
+  "title": "다른 단짝들이 배운 동작"
+ },
+ {
+  "file": "11_settings_none.png",
+  "title": "설정 · 구독 없음"
+ },
+ {
+  "file": "12_sheet_settings.png",
+  "title": "설정 · 구독 둘러보기"
+ },
+ {
+  "file": "13_settings_monthly.png",
+  "title": "설정 · 월간 구독 중"
+ },
+ {
+  "file": "14_settings_cancelled.png",
+  "title": "설정 · 해지함"
+ }
+]

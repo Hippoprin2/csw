@@ -17,13 +17,6 @@ import { C } from '@/ui/theme';
 const CELEBRATE_MS = 3600; // 축하 동작·'+3 씨앗'을 보고 나서 시트
 const SAFETY_MS = 7000; // 자해 감지(곁에 앉기 + 말풍선)면 더 오래 기다림
 
-// 무료 끝 날짜: 가입한 날 + 14일 (서버 trial_ends_at = 연결 시각 + 14일을 그날 24시 KST로 올림 → 이 날짜 끝까지)
-function trialEndLabel() {
-  const d = new Date(Date.now() + 14 * 86400000 + 9 * 3600000); // KST
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
-}
-
-
 export default function FirstWin() {
   const { wins, profile } = useApp();
   const focused = useIsFocused(); // 이메일 화면으로 가면 시트(Modal)를 내림 — 안 내리면 새 화면 위에 남음
@@ -54,8 +47,8 @@ export default function FirstWin() {
         </View>
         <Text style={sheetSt.body}>계정을 연결하면 폰을 바꿔도 기록이랑 {iGa(profile?.pet_name ?? '단짝')} 그대로 남아.</Text>
         <SignInButtons onEmail={() => router.push('/auth/email')} />
-        <Text style={st.trial}>
-          <Text style={st.trialStrong}>{trialEndLabel()}까지 무료</Text> · 카드 등록 없음{'\n'}그 뒤엔 월 3,000원 또는 연 24,000원 · 그때 골라도 돼
+        <Text style={st.free}>
+          <Text style={st.freeStrong}>기록은 계속 무료</Text> · 카드 등록 없음
         </Text>
       </Sheet>
     </View>
@@ -64,6 +57,6 @@ export default function FirstWin() {
 
 const st = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  trial: { fontSize: 12, color: C.muted, textAlign: 'center', lineHeight: 18, marginTop: 12 },
-  trialStrong: { fontWeight: '800', color: C.ink },
+  free: { fontSize: 12, color: C.muted, textAlign: 'center', lineHeight: 18, marginTop: 12 },
+  freeStrong: { fontWeight: '800', color: C.ink },
 });

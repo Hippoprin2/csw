@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { iGa } from '@/lib/josa';
 import { planNotifications } from '@/lib/notifyPlan';
 
-// S3 하루 알림 + S4 일요일 주간 돌아보기 + P3 무료 끝나기 이틀 전 안내. 로컬 예약 알림만 (서버 푸시 없음).
+// S3 하루 알림 + S4 일요일 주간 돌아보기. 로컬 예약 알림만 (서버 푸시 없음).
 // 언제 무엇을 보낼지는 lib/notifyPlan.ts. 앱을 7일 안 열면 자연스럽게 주 1회로 줄고, 다시 열면 매일로 복귀.
 // 문구: 질문형·초대형만. 부재·숫자·죄책감·명령형 금지.
 
@@ -38,7 +38,7 @@ export async function hasPermission() {
   return (await Notifications.getPermissionsAsync()).granted;
 }
 
-type Opts = { enabled: boolean; time: string; petName: string; recordedToday: boolean; trialEndDay: string | null };
+type Opts = { enabled: boolean; time: string; petName: string; recordedToday: boolean };
 
 // 지우고 다시 잡는 일이 겹치면 같은 알림이 두 번 잡히므로 한 번에 하나씩
 let queue: Promise<void> = Promise.resolve();

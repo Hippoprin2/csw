@@ -36,7 +36,7 @@ export default function Notice() {
     setBusy(true);
     try {
       if (anonymous) {
-        // 가입 전(익명): 동의만 저장하고 ④ 첫 기록으로. 선물 씨앗 6개·무료 기간·온보딩 완료는 ⑥ 가입(연결) 때 서버가 (2026-11-17)
+        // 가입 전(익명): 동의만 저장하고 ④ 첫 기록으로. 선물 씨앗 6개·온보딩 완료는 ⑥ 가입(연결) 때 서버가 (2026-11-17)
         await api.consent(); // 동의 칸은 서버 함수로만 (동의한 판도 저장, 2026-11-18)
         await refresh();
         track('ob_consent_done');

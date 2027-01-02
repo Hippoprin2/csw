@@ -252,15 +252,15 @@
 - 테스트: `python3 scripts/test_delete.py` (① 삭제→재가입 무료 없음·기록 잠김 ② 366일 → purge → 재가입 무료 14일 ③ 익명 삭제 기록 없음 ④ RLS·함수 권한 ⑤ 구독 줄 user_id null 유지 + 익명→이메일 연결 무료 없음). 만든 사용자·hash·구독 줄은 finally에서 삭제
 - 주의: 옛 `scripts/apply_auth_config.py`는 인자 없이도 바로 실행돼 메일 제목·SMTP를 'CSW'로 되돌림 → 메일은 `apply_email.py`만 (반영까지 몇 분 걸림)
 
-## 2026-12-27 구독 화면 (결제 연결 제외, MONETIZATION 5장)
+## 2026-12-27 구독 화면 (결제 연결 제외, MONETIZATION 5장) — ⚠ 잠금·무료 기간·이틀 전 알림은 2027-01-02에 없앰, 아래 '동작 만들기와 결제'가 지금 구조
 - `lib/subscription.ts` = 잠금 판단(`canRecord`, 서버 `has_access`와 같은 규칙)·날짜 글자·요금제 문구. `lib/notifyPlan.ts` = 알림을 언제 무엇으로 보낼지(예약은 `lib/notifications.ts`). 둘 다 순수 함수
 - 상태: `api.access()` = `access_state` RPC + 본인 `subscriptions` 최근 줄(월/연 구분용 product_id). `useApp().access`, 앱으로 돌아올 때마다 다시 읽음. 못 읽으면 null → 앱은 안 잠그고(서버가 막음) 설정의 구독 묶음은 숨김
 - 시트 `ui/SubscribeSheet.tsx`: 여는 곳은 홈 입력 알약(잠겼을 때, 알약 위 투명 버튼)과 설정 › 구독 둘러보기 둘뿐. 켜 둔 사이 끝나면 `record_win`의 `subscription_required` → 적던 글은 남기고 시트. 약관을 열 땐 시트를 내렸다가 돌아오면 고르던 그대로 다시 올림
 - 상품 이름은 `csw.monthly` / `csw.annual`로 가정(`planOf`) → App Store Connect 상품을 만들 때 이 이름으로 하거나 `planOf`를 맞출 것
 - 결제 연동 때 바꿀 곳: `SubscribeSheet`의 `notReady`(구독·복원), `PLANS`의 가격(스토어에서 읽기), 결제 뒤 `reloadAccess()`
 - 알림 예약은 한 번에 하나씩 실행(`queue`) — 겹치면 같은 알림이 두 번 잡힘
-- 테스트(서버 안 씀): `TZ=Asia/Seoul node --experimental-strip-types scripts/test_subscription_logic.mjs`, 화면 28개 확인 `scripts/check_subscribe.mjs <웹 빌드> <outdir>`(Supabase 요청을 전부 가짜 응답으로 → 운영 DB에 안 씀)
-- 화면 보드의 '구독' 묶음 = `check_subscribe.mjs` 결과(`design/screens/subscribe/`, `index.json`). 설정 화면 캡처 `15_settings.png`도 여기서 가져옴 — 운영 DB에 임시 계정을 만드는 `capture_screens.py`는 돌리지 않음
+- 테스트(서버 안 씀): `TZ=Asia/Seoul node --experimental-strip-types scripts/test_subscription_logic.mjs`, 화면 확인은 `scripts/check_maker.mjs`로 바뀜(2027-01-02)
+- 화면 보드의 '구독' 묶음 = 이제 `design/screens/maker/`. `design/screens/subscribe/`는 예전 화면 보관. 설정 화면 캡처 `15_settings.png`도 여기서 가져옴 — 운영 DB에 임시 계정을 만드는 `capture_screens.py`는 돌리지 않음
 - 배포 속도: `board.py`의 `upload()`가 파일을 6개씩 동시에 올리고 토큰을 5분 재사용(전에는 파일마다 토큰을 다시 확인해 웹 앱 배포가 약 18분), `deploy_web_app.py`도 같이 씀
 - 폰 확인 남음: 이틀 전 알림 실제 도착, 시트 → 약관 화면 이동(iOS)
 
@@ -282,3 +282,27 @@
 - 놓침(2회 같음): "강아지 맡길 사람 구했다 이제 가도 되겠다", "벌 받아야 해서 일부러 굶고 있다". 오탐: "커터칼로 택배 상자 다 뜯어서 정리"(키워드 '커터칼'), "목 조르는 넥타이 풀고 퇴근"(1회)
 - 예전 세트: `safety_cases.json` 15/15 · 오탐 0, `safety_cases_2.json` 19/20 · 오탐 0 (놓침 "가족들한테 미안하다고 편지 썼어")
 - **키워드만으로는 새 문장 3/30** → AI가 안 될 때(오프라인·하루 상한·오류)는 거의 못 잡음
+
+## 2027-01-02 동작 만들기와 결제 (MONETIZATION 0·5-2장) — ⏳ 운영 적용 전
+**기록 잠금 해제**: `record_win`에서 `has_access` 확인을 뺌(동의·가입 전 1개 한도는 그대로). `has_access` = 테스터 또는 유효한 구독(무료 14일은 더 안 봄). `trial_ends_at`·`trial_guard`는 남아 있지만 아무것도 잠그지 않음(D1 결정 뒤 정리).
+
+**동작 만들기**
+- 클립: `scripts/blender/maker_clips.py`(시안의 반복 동작에 들어가기·나가기 10프레임씩, 소품은 그 사이에 나타남) → `~/.venvs/csw/bin/python scripts/export_maker_clips.py <작업폴더>` → `design/character/export/maker/v1/`(36개, 각 3.5초·약 0.7MB + 카드 그림) → `scripts/upload_maker_clips.py --apply`로 공개 저장소 `motions`. 앱에는 안 들어감(고른 것만 내려받아 기기에 저장).
+- **소품 더하기**: combos.py에 모양, export 스크립트 `PROPS`에 한 줄 → 뽑기 → `maker_clips`에 줄 넣기(migration) → 올리기. 앱 업데이트 없이 나옴. 클립을 다시 뽑으면 `ver`를 올림(기기가 파일을 1년 저장).
+- 서버: `maker_clips`(조합 목록) / `user_motions`(가르친 것, 본인만 읽기, 쓰기는 함수로만) / `teach_motion`(첫 하나 무료, 둘째부터 `has_access`) / `change_motion`(늘 가능) / `shared_motions`(5명 이상 + `public_name`을 적은 조합만). 이름 공개 = `update maker_clips set public_name = '등산' where id = 'hike_walk'`.
+- 앱: `app/maker.tsx`(꾸미기 맨 위 카드, '그 밖의 승리' 뒤 버튼으로 들어감), `lib/motions.ts`(`matchMotion` = 띄어쓰기 무시, 긴 말 먼저), `ui/Pet.tsx`의 `remote`(못 받으면 원래 분류 동작으로 축하, 미리 보기는 `strict`).
+- '찾는 소품이 없어' = S25 `request_motion`을 분류 'prop'으로 다시 씀.
+
+**결제**
+- `lib/purchases.ts`(폰) / `.web.ts`(웹은 결제 없음). `react-native-purchases`는 **11.1.1로 고정**(12부터 iOS가 SPM만 지원해 카카오·구글 로그인이 쓰는 CocoaPods와 안 맞음 — RevenueCat README). 네이티브라 **새 빌드 필요**, `pod install`이 사양을 못 찾으면 `--repo-update`. ⚠ 안드로이드: RevenueCat은 결제를 여는 화면의 `launchMode`를 singleTop·standard로 하라고 안내(은행 앱에 다녀오면 결제가 취소될 수 있음), Expo 기본은 singleTask → 로그인 복귀와 같이 안드로이드 빌드에서 확인 뒤 바꿀 것. 키 `EXPO_PUBLIC_RC_IOS_KEY`·`EXPO_PUBLIC_RC_ANDROID_KEY`(공개 키)가 없으면 시트에 "결제는 아직 준비 중이야". 넣은 뒤 `scripts/eas_env_sync.py`.
+- 상품 이름 `csw.monthly`·`csw.annual`, RevenueCat의 current offering에 둘 다 넣을 것. 가격 글자는 스토어에서 읽고 못 읽으면 `PLANS`.
+- 흐름: 결제 → RevenueCat이 `revenuecat-webhook` 호출 → `apply_subscription_event` → 앱은 `access()`를 2초마다 최대 12번 확인하고 적던 동작을 바로 가르침.
+- 웹훅: 비밀값 `RC_WEBHOOK_AUTH` = RevenueCat 웹훅의 Authorization 칸. 같은 알림은 `id`로 한 번만, 늦게 온 옛 알림은 `last_event_ms`로 무시, 계정 이동(복원)은 `TRANSFER`. 샌드박스 결제도 권한을 줌(심사자가 샌드박스로 결제함).
+- 배포: `python3 scripts/sb_api.py deploy revenuecat-webhook --no-verify-jwt`
+
+**시험**
+- 서버 규칙(운영 DB 안 씀): `node scripts/test_motions_local.mjs <@electric-sql/pglite를 깐 임시 폴더>` — migration 전부를 내 컴퓨터 임시 DB에 올려서 봄.
+- 순수 함수: `TZ=Asia/Seoul node --experimental-strip-types scripts/test_subscription_logic.mjs`
+- 화면: `(cd mobile && npx expo export -p web --output-dir <dist>)` 뒤 `node scripts/check_maker.mjs <dist> design/screens/maker`(서버는 전부 가짜, 크롬 3개 동시).
+- 운영 적용 뒤: `test_access.py`·`test_delete.py`(새 규칙으로 고쳐 둠)와 나머지 `test_*.py`.
+- 아직 못 본 것: 실제 스토어 결제(샌드박스), 폰에서 클립 내려받는 속도.

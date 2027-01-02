@@ -17,8 +17,9 @@ import { formatTime, kstToday, kstYesterday } from '@/lib/dates';
 import { jarMarbles } from '@/lib/jars';
 import { JOINED_KEY } from '@/lib/auth';
 import { askPermission } from '@/lib/notifications';
+import { iya } from '@/lib/josa';
+import { clipUrl, matchMotion } from '@/lib/motions';
 import { safetyKeywordHit } from '@/lib/safety';
-import { canRecord } from '@/lib/subscription';
 import { useApp } from '@/state/app';
 import { Icon } from '@/ui/Icon';
 import { webBodyHeight } from '@/lib/webViewport';
@@ -27,7 +28,6 @@ import { Pet, type PetAction, type PetKind } from '@/ui/Pet';
 import { Sheet, st as sheetSt } from '@/ui/Sheet';
 import type { Pager } from '@/ui/pager';
 import { SpaceImage } from '@/ui/SpaceImage';
-import { SubscribeSheet } from '@/ui/SubscribeSheet';
 import { useSpaceSize } from '@/ui/layout';
 import { SpaceChips, SpaceSwitch, type SpaceNav } from '@/ui/SpaceChrome';
 import { ART, C, H, R, TAB_SPACE } from '@/ui/theme';
@@ -35,15 +35,13 @@ import { useWinSheet } from '@/ui/WinSheet';
 
 const DAILY_REWARD_CAP = 5; // 서버 record_win과 같은 값 (하루 5개 기록까지 씨앗)
 const NOTIF_ASKED_KEY = 'csw.notifAsked';
-// 렌더 중 Date.now() 린트(react-hooks/purity) 피하려고 모듈 함수로 (DEV '린트 주의')
-const isPast = (iso?: string | null) => !!iso && new Date(iso).getTime() <= Date.now();
 const SEED_CAP_KEY = 'csw.seedCapNoticed'; // 하루 씨앗 상한 안내는 처음 한 번만 (I3)
 const VASE_KEY = 'csw.sillVase'; // 창턱 꽃병 자리: 튤립/해바라기 둘 다 있으면 탭해서 바꿈 (기기에만 저장)
 const DOT = 7; // 유리장 병 속 구슬 한 칸 (캔버스 px)
 const SWITCH_H = 44; // 텃밭/방/마당 전환 높이 (36 + 위아래 4)
 const PEEK_H = 44; // 오늘의 쪽지 접힌 한 줄
 const ROOM_BAR = 64; // 방 보기 아래 버튼 줄(바구니·꾸미기) 자리
-const MOTION_ASK_MS = 10000; // S25 동작 요청 버튼이 떠 있는 시간
+const MOTION_ASK_MS = 10000; // '동작 만들기' 안내 버튼이 떠 있는 시간
 const REC_MAX_MS = 12000; // 기록 카드: 동작이 끝나지 않는 경우(로딩 실패)에도 이 뒤엔 걷음
 const nowKey = () => Date.now(); // 동작·씨앗 표시 키 (이벤트 핸들러에서만 부름)
 // 웹 전용: 화면에 고정된 body 높이 (lib/webViewport, 키보드엔 안 줄고 사파리 툴바·회전만 따라감)
@@ -78,7 +76,7 @@ const store = {
 // 탭 바·씨앗 칩·공간 전환·쪽지는 숨김, 예시 칩은 늘 보임. 기록이 끝나면 onWin → 화면이 축하 뒤 ⑥ 가입 시트를 띄움
 export type FirstRun = { onWin: (category: Category, unsafe: boolean) => void; done: boolean };
 export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; nav?: SpaceNav; pageH?: number; firstRun?: FirstRun } = {}) {
-  const { jars, profile, access, reloadAccess, wins, setWins, reloadJars, setBalance, owned, items, updateProfile, celebration, celebrate, crops, bag, reloadGarden } = useApp();
+  const { jars, profile, motions, wins, setWins, reloadJars, setBalance, owned, items, updateProfile, celebration, celebrate, crops, bag, reloadGarden } = useApp();
   const [basket, setBasket] = useState(false);
   const [mode, setMode] = useState<'stage' | 'room'>('stage');
   const { fullWidth } = useSpaceSize();
@@ -124,22 +122,15 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
   }, [rec]);
   const [bubble, setBubble] = useState(firstRun && !firstRun.done ? '오늘 해낸 거 하나만 알려줘' : '');
   const [float, setFloat] = useState<{ key: number; n: number } | null>(null);
-  // S25 동작 요청: '그 밖의 승리'(기본 동작)로 축하한 뒤 잠깐 뜨는 버튼 → 키워드 시트
-  const [motionAsk, setMotionAsk] = useState<{ key: number; category: Category } | null>(null);
-  const [motionOpen, setMotionOpen] = useState(false);
-  const [motionWord, setMotionWord] = useState('');
+  // '그 밖의 승리'(기본 동작)로 축하한 뒤 잠깐 뜨는 버튼 → 동작 만들기 (S25 키워드 시트 자리, 2027-01-02)
+  const [motionAsk, setMotionAsk] = useState<{ key: number } | null>(null);
   useEffect(() => {
     if (!motionAsk) return;
     const t = setTimeout(() => setMotionAsk((m) => (m?.key === motionAsk.key ? null : m)), MOTION_ASK_MS);
     return () => clearTimeout(t);
   }, [motionAsk]);
   const [notifAsk, setNotifAsk] = useState(false);
-  const [rejoin, setRejoin] = useState(false);
-  const noTrial = !!profile?.signed_up_at && isPast(profile?.trial_ends_at);
   const [notifTime, setNotifTime] = useState('21:00');
-  // 구독이 필요한 때는 입력 알약을 누르면 구독 시트 (P2: 새 기록만 잠금, 앱을 열 때는 안 막음). ④ 첫 기록은 가입 전이라 해당 없음
-  const [paywall, setPaywall] = useState(false);
-  const locked = !firstRun && !canRecord(access);
   const [err, setErr] = useState('');
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -186,18 +177,6 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
     setBubble(line);
     if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
     bubbleTimer.current = setTimeout(() => setBubble(''), ms);
-  };
-
-  // S25: 키워드만 저장. 안전 단어에 걸리면 저장하지 않고 인사만 (집계에서 빠짐)
-  const sendMotion = () => {
-    const w = motionWord.trim();
-    if (!w || !motionAsk) return;
-    if (!safetyKeywordHit(w)) {
-      api.requestMotion(w, motionAsk.category).catch(() => {});
-      track('motion_requested');
-    }
-    setMotionOpen(false); setMotionAsk(null); Keyboard.dismiss();
-    say('알려줘서 고마워! 많이 모이면 배워올게', 4000);
   };
 
   // 구매·먹이기·선물 직후: 최근 이벤트(기록 vs 그 밖) 중 더 나중 것을 보여준다
@@ -250,10 +229,13 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
         say(HARM_LINE, 7000);
       } else {
         const k = nowKey();
-        setAction({ kind: eatVariant(category, t) ?? category, key: k });
+        // 가르친 동작: 기록에 그 말이 나오면 그 동작으로. '버틴 하루'는 말이 나와도 곁에 앉기
+        const made = category === 'endure' ? null : matchMotion(t, motions);
+        setAction({ kind: eatVariant(category, t) ?? category, key: k, remote: made ? { uri: clipUrl(made.clip), ms: made.clip.duration_ms } : undefined });
+        if (made) track('motion_played', { clip: made.clip.id });
         // H4: 줌·어둡게 대신 적은 문장이 카드로 떠서 '지금 이걸 축하하는 중'이 보임. 동작 끝(Pet onDone)·화면 탭이면 걷힘
         setRec({ key: k, text: t, category });
-        if (category === 'cheer' && !firstRun) { setMotionAsk({ key: k, category }); track('motion_ask_shown'); }
+        if (category === 'cheer' && !made && !firstRun) { setMotionAsk({ key: k }); track('motion_ask_shown'); }
         if (r.sealed) {
           say('유리병이 꽉 찼어! 뚜껑 닫아서 선반에 올려둘게. 새 병 시작이야', 6000);
           track('jar_sealed', { no: r.win.jar_no });
@@ -261,7 +243,7 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
           // I3: 하루 씨앗 상한(5개)에 처음 닿았을 때 한 번만. 남은 개수·카운트는 말하지 않음
           store.set(SEED_CAP_KEY, '1');
           say('오늘 씨앗은 다 모았어. 기록은 계속 담겨', 5000);
-        } else say(r.first ? '첫 구슬이 유리병에 들어갔어!' : pickLine(category));
+        } else say(r.first ? '첫 구슬이 유리병에 들어갔어!' : made ? `네가 알려 준 ${iya(made.word)}!` : pickLine(category));
       }
       if (r.earned) {
         const fk = nowKey();
@@ -273,15 +255,13 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
       if (firstRun) firstRun.onWin(category, unsafe);
     } catch (e) {
       say('');
-      // 앱을 켜 둔 사이 무료·구독이 끝난 경우: 서버가 막음 → 적던 글은 남기고 구독 시트
-      if ((e as { message?: string })?.message?.includes('subscription_required')) { setPaywall(true); reloadAccess(); }
-      else setErr(friendlyError(e));
+      setErr(friendlyError(e));
     } finally {
       setBusy(false);
     }
   }
 
-  // ⑦ 가입 직후 방 도착: 선물 씨앗 6개 말풍선(시트 아님) → ⑧ 2.6초 뒤 알림 시트 1장 (매일 알림 + 무료 끝나기 이틀 전 알림)
+  // ⑦ 가입 직후 방 도착: 선물 씨앗 6개 말풍선(시트 아님) → ⑧ 2.6초 뒤 알림 시트 1장 (매일 알림)
   // 웹 테스트판에도 시트를 띄움 (화면 확인용. 웹은 알림 권한이 없어 '좋아'를 눌러도 저장만 안 됨)
   useEffect(() => {
     if (firstRun || !store.get(JOINED_KEY)) return;
@@ -292,9 +272,7 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
       setFloat({ key: fk, n: 6 });
       setTimeout(() => setFloat((f) => (f?.key === fk ? null : f)), 1600);
     }, 500);
-    // 1년 안 탈퇴한 같은 로그인 계정으로 재가입 = 서버가 무료 없음(trial_ends_at = 가입 시각, 2026-11-30 D1) → 무료 안내 대신 구독 안내
-    const t2 = noTrial ? setTimeout(() => setRejoin(true), 3100)
-      : !profile?.notify_enabled && !store.get(NOTIF_ASKED_KEY) ? setTimeout(() => setNotifAsk(true), 3100) : null;
+    const t2 = !profile?.notify_enabled && !store.get(NOTIF_ASKED_KEY) ? setTimeout(() => setNotifAsk(true), 3100) : null;
     return () => { clearTimeout(t1); if (t2) clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 방에 처음 들어온 한 번만
   }, []);
@@ -501,9 +479,9 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
       {nav && !firstRun && <View style={[st.switchWrap, { top: switchTop }]}><SpaceSwitch nav={nav} style={st.switch} /></View>}
 
       {/* 하마 무대 아래: 오늘의 쪽지 한 줄(H2). 기록 축하 중·입력 중엔 비켜 줌 */}
-      {stage && motionAsk && !motionOpen && !composing && !firstRun && (
-        <Pressable onPress={() => { setMotionWord(''); setMotionOpen(true); }} style={[st.motionAsk, { bottom: peekBottom }]} accessibilityRole="button" accessibilityLabel="단짝이 이 동작을 했으면 좋겠어, 알려주기">
-          <Text style={st.motionAskText}>단짝이 이 동작을 했으면 좋겠어</Text>
+      {stage && motionAsk && !composing && !firstRun && (
+        <Pressable onPress={() => { setMotionAsk(null); router.push('/maker'); }} style={[st.motionAsk, { bottom: peekBottom }]} accessibilityRole="button" accessibilityLabel="이 동작을 알려줄래? 동작 만들기">
+          <Text style={st.motionAskText}>이 동작, {profile?.pet_name ?? '단짝'}에게 알려주기</Text>
           <Icon name="chevronRight" size={14} color={C.accentInk} />
         </Pressable>
       )}
@@ -564,13 +542,12 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
               style={[st.pillInput, WEB_NO_OUTLINE]} value={text} onChangeText={(v) => { setText(v); setErr(''); }}
               onFocus={() => setComposing(true)} onBlur={() => { setComposing(false); setPicking(false); }}
               placeholder="오늘 해낸 거, 아무리 작아도 좋아" placeholderTextColor={C.placeholder} maxLength={100} returnKeyType="done"
-              onSubmitEditing={() => submit()} accessibilityLabel="오늘 해낸 일" editable={!busy && !locked}
+              onSubmitEditing={() => submit()} accessibilityLabel="오늘 해낸 일" editable={!busy}
             />
             <Pressable onPress={() => submit()} disabled={!text.trim() || busy} accessibilityRole="button" accessibilityLabel="기록"
               style={({ pressed }) => [st.sendSm, (!text.trim() || busy) && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.95 }] }]}>
               {busy ? <ActivityIndicator color={C.white} /> : <Icon name="send" size={20} color={C.white} stroke={2.2} />}
             </Pressable>
-            {locked && <Pressable style={StyleSheet.absoluteFill} onPress={() => setPaywall(true)} accessibilityRole="button" accessibilityLabel="오늘 해낸 일 적기" />}
           </View>
         </View>
       )}
@@ -591,7 +568,6 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
         </View>
       )}
 
-      <SubscribeSheet visible={paywall} onClose={() => setPaywall(false)} from="input" />
       <Sheet visible={notesOpen} onClose={() => setNotesOpen(false)}>
         <View style={st.notesHead}>
           <Text style={sheetSt.title}>오늘의 쪽지 · {todayCount}가지</Text>
@@ -615,7 +591,7 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
       </Sheet>
       <Sheet visible={notifAsk} onClose={() => allowNotif(false)}>
         <Text style={sheetSt.title}>내일 이 시간쯤 한 번만 물어봐도 될까?</Text>
-        <Text style={sheetSt.body}>하루 한 번, 오늘 해낸 걸 물어볼게. 이미 적은 날엔 안 보내.{noTrial ? '' : ' 무료 이용이 끝나기 이틀 전에도 날짜를 알려줄게.'}</Text>
+        <Text style={sheetSt.body}>하루 한 번, 오늘 해낸 걸 물어볼게. 이미 적은 날엔 안 보내.</Text>
         <View style={[st.chips, { marginBottom: 14 }]}>
           {['20:00', '21:00', '22:00', '23:00'].map((t) => (
             <Pressable key={t} onPress={() => setNotifTime(t)} style={[st.chip, notifTime === t && st.chipOn]}>
@@ -626,26 +602,6 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
         <View style={sheetSt.col}>
           <Btn title="좋아" onPress={() => allowNotif(true)} />
           <Btn title="괜찮아" kind="ghost" onPress={() => allowNotif(false)} />
-        </View>
-      </Sheet>
-      <Sheet visible={rejoin} onClose={() => setRejoin(false)}>
-        <Text style={sheetSt.title}>다시 와줘서 반가워</Text>
-        <Text style={sheetSt.body}>1년 안에 다시 가입한 계정이라 무료 기간은 없어.{'\n'}월 3,000원 또는 연 24,000원으로 구독하면 계속 기록할 수 있어.</Text>
-        <View style={sheetSt.col}>
-          <Btn title="알겠어" onPress={() => setRejoin(false)} />
-        </View>
-      </Sheet>
-      <Sheet visible={motionOpen} onClose={() => setMotionOpen(false)}>
-        <Text style={sheetSt.title}>어떤 동작이면 좋겠어?</Text>
-        <Text style={sheetSt.body}>짧게 적어줘. 많이 모이는 동작부터 단짝이 배워올게. 적은 기록 문장은 보내지 않아.</Text>
-        <TextInput
-          value={motionWord} onChangeText={(v) => setMotionWord(v.slice(0, 20))} maxLength={20} autoFocus
-          placeholder="예: 테니스 치기, 등산" placeholderTextColor={C.muted} style={st.motionInput}
-          returnKeyType="done" onSubmitEditing={sendMotion} accessibilityLabel="원하는 동작"
-        />
-        <View style={sheetSt.col}>
-          <Btn title="알려주기" onPress={sendMotion} disabled={!motionWord.trim()} />
-          <Btn title="괜찮아" kind="ghost" onPress={() => setMotionOpen(false)} />
         </View>
       </Sheet>
       <Sheet visible={basket} onClose={() => setBasket(false)}>
@@ -679,7 +635,6 @@ const st = StyleSheet.create({
   recText: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: C.ink },
   motionAsk: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, height: 44, paddingHorizontal: 18, borderRadius: R.pill, backgroundColor: C.card, zIndex: 10 },
   motionAskText: { fontSize: 14, color: C.accentInk, fontWeight: '700' },
-  motionInput: { height: 48, borderRadius: R.card, backgroundColor: C.soft, paddingHorizontal: 14, fontSize: 16, color: C.ink, marginBottom: 14 },
   peek: { position: 'absolute', left: 16, right: 16, height: PEEK_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderRadius: R.card, backgroundColor: C.card, zIndex: 10 },
   peekTitle: { fontSize: 13.5, fontWeight: '800', color: C.ink },
   peekText: { flex: 1, fontSize: 13.5, color: C.muted, marginLeft: 6, marginRight: 6 },

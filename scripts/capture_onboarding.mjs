@@ -163,7 +163,7 @@ async function main() {
   await shot('o5_celebrate', '⑤ 축하 + 씨앗', 300);
   // ⑥ 가입 시트
   await waitText('첫 기록, 잘 간직할게', 15000);
-  check('⑥ 무료 날짜·가격 안내', await hasText('까지 무료') && await hasText('월 3,000원 또는 연 24,000원'));
+  check('⑥ 기록은 계속 무료 안내', await hasText('기록은 계속 무료') && !(await hasText('까지 무료')));
   check('⑥ "나중에" 없음', !(await hasText('나중에')));
   await shot('o6_signup', '⑥ 가입 시트 (필수)', 900);
   const [, ws1] = await sb('GET', '/rest/v1/wins?select=text,category', null, a0.access_token);
@@ -185,13 +185,10 @@ async function main() {
   await waitText('선물이야! 씨앗 6개', 30000);
   await shot('o7_room_gift', '⑦ 방 도착 · 선물 씨앗 6개 말풍선', 300);
   await waitText('내일 이 시간쯤 한 번만 물어봐도 될까?', 10000);
-  check('⑧ 알림 문구에 무료 끝 안내', await hasText('무료 이용이 끝나기 이틀 전에도 날짜를 알려줄게'));
+  check('⑧ 알림 문구에 무료 끝 이야기 없음', !(await hasText('무료 이용')));
   await shot('o8_notif', '⑧ 알림 시트 1장', 900);
-  const [, p1] = await admin('GET', `/rest/v1/profiles?id=eq.${s0.user.id}&select=trial_ends_at,onboarded_at`);
-  // 가입 + 14일인 날의 끝(다음 0시 KST) — 2026-11-18
-  const kst = new Date(Date.now() + 9 * 3600000); kst.setUTCHours(0, 0, 0, 0);
-  const want = kst.getTime() + 15 * 86400000 - 9 * 3600000;
-  check('가입 때 무료 종료일 = 14일째 24시(KST)', new Date(p1[0].trial_ends_at).getTime() === want, p1);
+  const [, p1] = await admin('GET', `/rest/v1/profiles?id=eq.${s0.user.id}&select=onboarded_at`);
+  check('가입 때 온보딩 완료 저장', !!p1[0].onboarded_at, p1);
   await tap('괜찮아');
 
   // 기존 계정 충돌: 새 익명으로 첫 기록 → 이미 있는 계정으로 로그인 → 첫 기록 옮김

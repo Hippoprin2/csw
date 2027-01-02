@@ -13,7 +13,6 @@ export const C = {
   accent: '#2F7D6B', // 포인트 (주 버튼, 보내기, 씨앗 잎)
   accentBg: '#E3F1EC', // 활성 배경 (선택된 탭·칩)
   accentInk: '#1F5F50', // 활성 글자
-  notice: '#FFF6E6', // 알아둘 점 상자 (무료 기간 중 구독 시트)
   danger: '#A13A2A', // 위험 동작 글자
   divider: '#ECE9E3', // 카드 안 줄 사이 (테두리 대신 면 색 한 줄)
   scrim: 'rgba(74,50,38,0.32)', // 시트 뒤

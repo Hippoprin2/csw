@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { Image } from 'expo-image';
 import { AppState } from 'react-native';
 
 import { api, type Crop, type Item, type JarSummary, type Owned, type Plot, type Profile, type Win, type YardState } from '@/lib/api';
@@ -7,7 +8,8 @@ import { track } from '@/lib/analytics';
 import { claimPending, clearLinkState, hasPendingClaim, JOINED_KEY, wasLinkingOnWeb } from '@/lib/auth';
 import { addDays, kstToday } from '@/lib/dates';
 import { reschedule } from '@/lib/notifications';
-import { activeSub, trialEndDay, type Access } from '@/lib/subscription';
+import { clipUrl, type Motion } from '@/lib/motions';
+import type { Access } from '@/lib/subscription';
 import { store } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import type { PetKind } from '@/ui/Pet';
@@ -29,8 +31,10 @@ type Ctx = {
   session: Session | null;
   anonymous: boolean; // 가입 전(익명 계정). 가입 = ⑥에서 정식 연결
   profile: Profile | null;
-  access: Access | null; // 무료·구독 상태 (가입 전이거나 못 읽었으면 null)
-  reloadAccess: () => Promise<void>;
+  access: Access | null; // 구독 상태 (가입 전이거나 못 읽었으면 null)
+  reloadAccess: () => Promise<Access | null>;
+  motions: Motion[]; // 내가 가르친 동작 (최근 것부터)
+  reloadMotions: () => Promise<void>;
   wins: Win[];
   jars: JarSummary;
   reloadJars: () => Promise<void>;
@@ -69,6 +73,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [celebration, setCelebration] = useState<Celebration | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [access, setAccess] = useState<Access | null>(null);
+  const [motions, setMotions] = useState<Motion[]>([]);
   const [wins, setWins] = useState<Win[]>([]);
   const [jars, setJars] = useState<JarSummary>(EMPTY_JARS);
   const [balance, setBalance] = useState(0);
@@ -133,12 +138,21 @@ export function AppProvider({ children }: PropsWithChildren) {
       .order('win_date', { ascending: false }).order('created_at', { ascending: false }).limit(3000);
   }, []);
 
-  // 실패해도 다른 데이터 불러오기를 막지 않음 (못 읽으면 앱은 안 잠그고 서버가 막음)
+  // 실패해도 다른 데이터 불러오기를 막지 않음 (못 읽으면 앱은 안 막고 서버가 판단)
   const loadAccess = useCallback(() => (uid && !anonymous ? api.access().catch(() => null) : Promise.resolve(null)), [uid, anonymous]);
   const reloadAccess = useCallback(async () => {
     const a = await loadAccess();
     if (a) setAccess(a);
+    return a;
   }, [loadAccess]);
+
+  // 가르친 동작 + 클립 미리 받기 (기록했을 때 바로 나오게). 가입 전에는 없음
+  const reloadMotions = useCallback(async () => {
+    if (!uid || anonymous) { setMotions([]); return; }
+    const ms = await api.motions();
+    setMotions(ms);
+    if (ms.length) Image.prefetch(ms.slice(0, 20).map((m) => clipUrl(m.clip)), 'disk').catch(() => {});
+  }, [uid, anonymous]);
 
   const refresh = useCallback(async () => {
     if (!uid) return;
@@ -152,6 +166,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       reloadRoom(),
       reloadGarden(),
       reloadYard(),
+      reloadMotions().catch(() => {}), // 못 읽어도 기본 동작으로 축하함
     ]);
     if (p.data) setProfile(p.data as Profile);
     setAccess(ac);
@@ -159,16 +174,16 @@ export function AppProvider({ children }: PropsWithChildren) {
     setBalance(b);
     if (it.data) setItems(it.data as Item[]);
     if (cr.data) setCrops(cr.data as Crop[]);
-  }, [uid, reloadRoom, reloadGarden, reloadYard, loadWins, loadAccess]);
+  }, [uid, reloadRoom, reloadGarden, reloadYard, loadWins, loadAccess, reloadMotions]);
 
-  // 앱으로 돌아올 때 다시 확인 (그 사이 무료가 끝났거나 구독 관리에서 해지·변경)
+  // 앱으로 돌아올 때 다시 확인 (그 사이 구독 관리에서 해지·변경)
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') reloadAccess(); });
     return () => sub.remove();
   }, [reloadAccess]);
 
   // 가입 순간 (2026-11-17 첫 실행 순서 변경):
-  // (a) 같은 계정이 익명 → 정식(연결) = 서버 트리거가 무료 종료일·온보딩 완료·선물 6 저장 → 다시 불러오고 방에서 선물·알림(⑦⑧)
+  // (a) 같은 계정이 익명 → 정식(연결) = 서버 트리거가 온보딩 완료·선물 6 저장 → 다시 불러오고 방에서 선물·알림(⑦⑧)
   // (b) 다른 정식 계정으로 로그인 + 옮길 익명 기록 있음 = claim-anon으로 옮긴 뒤 불러옴. 막 만든 계정이면 (a)와 같게, 아니면 바로 방
   const prevUser = useRef<{ id: string; anon: boolean } | null>(null);
   useEffect(() => {
@@ -180,7 +195,6 @@ export function AppProvider({ children }: PropsWithChildren) {
     const linked = !anonymous && ((!!prev && prev.id === uid && prev.anon) || (!prev && wasLinkingOnWeb(uid)));
     if (prev && prev.id === uid && !linked) return; // 토큰 갱신 등 (같은 상태)
     if (linked) { clearLinkState(); store.set(JOINED_KEY, '1'); }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 서버 데이터 비동기 로드 (외부 시스템 동기화)
     setLoadedUid(null);
     const claim = !anonymous && hasPendingClaim()
       ? claimPending().then((r) => {
@@ -195,10 +209,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     track('app_open');
   }, [authReady, uid, anonymous, refresh]);
 
-  // 무료 끝 이틀 전 안내(P3)에 쓰는 날. 구독 중이거나 테스터면 없음
-  const noticeDay = access?.trial_ends_at && !access.tester && !activeSub(access) ? trialEndDay(access.trial_ends_at) : null;
-
-  // 알림 예약: 프로필·오늘 기록 여부·무료 끝 날이 바뀔 때마다 다시 잡는다
+  // 알림 예약: 프로필·오늘 기록 여부가 바뀔 때마다 다시 잡는다
   const recordedToday = wins.some((w) => w.win_date === kstToday());
   useEffect(() => {
     if (!profile) return;
@@ -207,9 +218,8 @@ export function AppProvider({ children }: PropsWithChildren) {
       time: profile.notify_time.slice(0, 5),
       petName: profile.pet_name,
       recordedToday,
-      trialEndDay: noticeDay,
     }).catch(() => {});
-  }, [profile, recordedToday, noticeDay]);
+  }, [profile, recordedToday]);
 
   // 기록하면 텃밭 "기록한 날" 수가 바뀔 수 있음
   const winsCount = wins.length;
@@ -243,11 +253,11 @@ export function AppProvider({ children }: PropsWithChildren) {
   const mine = !!uid && loadedUid === uid;
   const value = useMemo<Ctx>(() => ({
     ready: authReady && (!uid || loadedUid === uid), session, anonymous,
-    profile: mine ? profile : null, access: mine ? access : null, reloadAccess, wins: mine ? wins : [], jars: mine ? jars : EMPTY_JARS, reloadJars, yard: mine ? yard : EMPTY_YARD, reloadYard, balance: mine ? balance : 0,
+    profile: mine ? profile : null, access: mine ? access : null, reloadAccess, motions: mine ? motions : [], reloadMotions, wins: mine ? wins : [], jars: mine ? jars : EMPTY_JARS, reloadJars, yard: mine ? yard : EMPTY_YARD, reloadYard, balance: mine ? balance : 0,
     items, owned: mine ? owned : [], crops, plots: mine ? plots : [], bag: mine ? bag : {},
     unlocks: mine ? unlocks : [], dozing: mine && dozing, wakeGarden, celebration,
     refresh, reloadRoom, reloadGarden, setWins, setBalance, updateProfile, signOut, celebrate,
-  }), [authReady, uid, anonymous, loadedUid, mine, session, profile, access, reloadAccess, wins, jars, reloadJars, yard, reloadYard, balance, items, owned, crops, plots, bag, unlocks,
+  }), [authReady, uid, anonymous, loadedUid, mine, session, profile, access, reloadAccess, motions, reloadMotions, wins, jars, reloadJars, yard, reloadYard, balance, items, owned, crops, plots, bag, unlocks,
     dozing, wakeGarden, celebration, refresh, reloadRoom, reloadGarden, updateProfile, signOut, celebrate]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

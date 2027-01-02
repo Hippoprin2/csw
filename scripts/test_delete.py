@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """계정 삭제·재가입 테스트 (2026-11-30 대표 결정 D1·D3).
-① 정식 가입 → delete-account → 같은 이메일 재가입 → 무료 없음·기록 잠김
+① 정식 가입 → delete-account → 같은 이메일 재가입 → 무료 14일 없음(지금은 표시만, 기록은 됨)
 ② trial_guard 줄 366일 전으로 → purge_trial_guard → 줄 삭제 → 재가입하면 무료 14일
 ③ 익명 계정 삭제 → trial_guard 변화 없음
 ④ RLS: 앱 토큰으로 trial_guard·apple_tokens 읽기/쓰기 불가, guard 함수 호출 불가
@@ -75,7 +75,7 @@ try:
     T2, U2 = login(email)
     p2 = profile(U2)
     check('① 재가입: trial_ends_at <= now (무료 없음)', parse_ts(p2['trial_ends_at']) <= now(), p2['trial_ends_at'])
-    s, r = win(T2); check('① 재가입: 기록 잠김 (subscription_required)', s >= 400 and 'subscription_required' in str(r), (s, r))
+    s, r = win(T2); check('① 재가입: 기록 됨 (기록은 무료, 2027-01-02 K0)', s == 200, (s, r))
     st = req('POST', '/rest/v1/rpc/access_state', {}, token=T2)[1]; check('① 재가입: access_state.access false', st.get('access') is False, st)
 
     # ② 1년 지남 → 정리 → 재가입 무료
