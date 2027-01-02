@@ -292,7 +292,7 @@
 **동작 만들기**
 - 클립: `scripts/blender/maker_clips.py`(시안의 반복 동작에 들어가기·나가기 10프레임씩, 소품은 그 사이에 나타남) → `~/.venvs/csw/bin/python scripts/export_maker_clips.py <작업폴더>` → `design/character/export/maker/v1/`(36개, 각 3.5초·약 0.7MB + 카드 그림) → `scripts/upload_maker_clips.py --apply`로 공개 저장소 `motions`. 앱에는 안 들어감(고른 것만 내려받아 기기에 저장).
 - **소품 더하기**: combos.py에 모양, export 스크립트 `PROPS`에 한 줄 → 뽑기 → `maker_clips`에 줄 넣기(migration) → 올리기. 앱 업데이트 없이 나옴. 클립을 다시 뽑으면 `ver`를 올림(기기가 파일을 1년 저장).
-- 서버: `maker_clips`(조합 목록) / `user_motions`(가르친 것, 본인만 읽기, 쓰기는 함수로만) / `teach_motion`(첫 하나 무료, 둘째부터 `has_access`) / `change_motion`(늘 가능) / `shared_motions`(5명 이상 + `public_name`을 적은 조합만). 이름 공개 = `update maker_clips set public_name = '등산' where id = 'hike_walk'`.
+- 서버: `maker_clips`(조합 목록) / `user_motions`(가르친 것, 본인만 읽기, 쓰기는 함수로만) / `teach_motion`(첫 하나 무료, 둘째부터 `has_access`) / `change_motion`(`has_access`일 때만, `20270102000004` ⏳ 운영 적용 전 — 지금 운영은 아직 늘 가능) / `shared_motions`(5명 이상 + `public_name`을 적은 조합만). 이름 공개 = `update maker_clips set public_name = '등산' where id = 'hike_walk'`.
 - 앱: `app/maker.tsx`(꾸미기 맨 위 카드, '그 밖의 승리' 뒤 버튼으로 들어감), `lib/motions.ts`(`matchMotion` = 띄어쓰기 무시, 긴 말 먼저), `ui/Pet.tsx`의 `remote`(못 받으면 원래 분류 동작으로 축하, 미리 보기는 `strict`).
 - '찾는 소품이 없어' = S25 `request_motion`을 분류 'prop'으로 다시 씀.
 

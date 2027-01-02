@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ROOMS } from '@/data/roomThemes';
 import { track } from '@/lib/analytics';
 import { legalInApp, openLegal } from '@/lib/legal';
-import { eulReul, eunNeun, euro } from '@/lib/josa';
+import { eunNeun, euro } from '@/lib/josa';
 import type { Motion } from '@/lib/motions';
 import { buy, restore, storePrices, type BuyResult, type StorePrices } from '@/lib/purchases';
 import { PLANS, activeSub, type Plan } from '@/lib/subscription';
@@ -31,10 +31,10 @@ const LATE = '결제는 됐는데 확인이 조금 늦어지고 있어.\n잠시 
 const ROOM_NAMES = ROOMS.filter((r) => r.id !== 'basic').map((r) => r.name).join('·');
 const TITLE = { maker: () => '더 가르치려면 구독이 필요해', room: (n?: string) => `${eunNeun(n ?? '')} 구독하면 쓸 수 있어`, settings: () => '이런 걸 더 할 수 있어' };
 
-export function SubscribeSheet({ visible, onClose, from, taught = [], next, room, onSubscribed, onReplace }: {
+export function SubscribeSheet({ visible, onClose, from, taught = [], room, onSubscribed }: {
   visible: boolean; onClose: () => void; from: 'maker' | 'room' | 'settings'; room?: string; // room: 고르려던 방 이름
-  taught?: Motion[]; next?: string; // maker: 이미 가르친 동작 / 지금 가르치려는 말
-  onSubscribed?: () => void; onReplace?: () => void;
+  taught?: Motion[]; // maker: 이미 가르친 동작
+  onSubscribed?: () => void;
 }) {
   const { session, reloadAccess } = useApp();
   const uid = session?.user.id;
@@ -128,11 +128,6 @@ export function SubscribeSheet({ visible, onClose, from, taught = [], next, room
         <Text style={st.sep}>·</Text>
         <Pressable onPress={() => legal('privacy')} hitSlop={8} accessibilityRole="link"><Text style={st.link}>개인정보처리방침</Text></Pressable>
       </View>
-      {one && next && onReplace ? (
-        <Pressable onPress={onReplace} disabled={!!busy} hitSlop={6} style={st.replace} accessibilityRole="button">
-          <Text style={st.replaceText}>구독 없이 {eulReul(one.word)} {euro(next)} 바꾸기</Text>
-        </Pressable>
-      ) : null}
       <Btn title="나중에" kind="ghost" onPress={onClose} />
     </Sheet>
   );
@@ -156,6 +151,4 @@ const st = StyleSheet.create({
   links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 8, marginBottom: 4 },
   link: { fontSize: 12, color: C.muted, textDecorationLine: 'underline' },
   sep: { fontSize: 12, color: C.muted },
-  replace: { alignItems: 'center', paddingVertical: 12 },
-  replaceText: { fontSize: 14, fontWeight: '800', color: C.accentInk, textAlign: 'center' },
 });

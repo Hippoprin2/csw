@@ -50,7 +50,7 @@ try:
     s, r = teach('등산'); check('첫 동작은 무료', s == 200 and r.get('word') == '등산', (s, r))
     mid = r.get('id')
     s, r = teach('테니스', 'tennis_hop'); check('둘째 동작은 subscription_required', s >= 400 and 'subscription_required' in str(r), (s, r))
-    s, r = rpc(T, 'change_motion', {'p_id': mid, 'p_clip': 'tennis_hop', 'p_word': '테니스'}); check('무료 동작 바꾸기는 됨', s == 200, (s, r))
+    s, r = rpc(T, 'change_motion', {'p_id': mid, 'p_clip': 'tennis_hop', 'p_word': '테니스'}); check('무료 동작 바꾸기는 subscription_required', s >= 400 and 'subscription_required' in str(r), (s, r))
     s, r = req('GET', '/rest/v1/maker_clips?select=id', token=T); check('고를 수 있는 조합 읽기', s == 200 and len(r) >= 36, (s, r))
     s, r = req('POST', '/rest/v1/user_motions', {'user_id': U, 'clip_id': 'mic_sway', 'word': 'x'}, token=T); check('동작 표에 직접 넣기 불가', s >= 400, s)
     s, r = rpc(T, 'apply_subscription_event', {'p_event': {}}); check('앱에서 결제 알림 함수 호출 불가', s >= 400, s)
@@ -73,6 +73,7 @@ try:
     sub(U, now() - timedelta(days=1), now() + timedelta(days=29), tx='1')
     s, r = teach('기타', 'guitar_sit'); check('구독 중: 더 가르침', s == 200, (s, r))
     st = rpc(T, 'access_state')[1]; check('구독 중: access_state에 만료일·상태', st.get('access') and st.get('sub_status') == 'active' and st.get('sub_expires_at'), st)
+    s, r = rpc(T, 'change_motion', {'p_id': mid, 'p_clip': 'hike_walk', 'p_word': '산책'}); check('구독 중: 가르친 동작 바꾸기', s == 200, (s, r))
     used = lambda: svc('GET', f'/rest/v1/profiles?id=eq.{U}&select=room_used_at')[1][0]['room_used_at']
     check('방 고른 시각: 아직 없음', used() is None, used())
     s, r = room('sea'); check('구독 중: 바닷가 방', s == 200 and r.get('room_theme') == 'sea', (s, r))

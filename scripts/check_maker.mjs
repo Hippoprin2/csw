@@ -76,6 +76,7 @@ function fake(method, path, body) {
   if (p === '/rest/v1/rpc/teach_motion' || p === '/rest/v1/rpc/change_motion') { // 규칙 자체는 scripts/test_motions_local.mjs가 진짜 SQL로 봄
     const same = S.motions.find((m) => m.word === b.p_word && m.id !== b.p_id);
     if (same) return [400, { code: 'P0001', message: 'word_taken' }];
+    if (b.p_id && !S.tester && !live) return [400, { code: 'P0001', message: 'subscription_required' }];
     if (b.p_id) S.motions = S.motions.map((m) => (m.id === b.p_id ? { ...m, word: b.p_word, clip: b.p_clip } : m));
     else if (S.motions.length && !S.tester && !live) return [400, { code: 'P0001', message: 'subscription_required' }];
     else S.motions = [...S.motions, { id: S.motions.length + 1, word: b.p_word, clip: b.p_clip }];
@@ -147,7 +148,7 @@ const TITLES = {
   '1_shop_card': '꾸미기 · 동작 만들기 카드', '2_maker_first': '첫 동작 (무료)', '3_maker_pick': '소품을 바꾸면', '4_prop_ask': '찾는 소품이 없을 때', '5_maker_learned': '배운 동작',
   '6_home_motion': '기록하면 배운 동작으로', '7_sheet_second': '둘째 동작부터 구독', '8_not_ready': '결제 준비 중 안내', '9_after_buy': '구독 뒤 바로 배움', '10_maker_shared': '다른 단짝들이 배운 동작',
   '11_settings_none': '설정 · 구독 없음', '12_sheet_settings': '설정 · 구독 둘러보기', '13_settings_monthly': '설정 · 월간 구독 중', '14_settings_cancelled': '설정 · 해지함',
-  '15_shop_rooms': '꾸미기 · 방 바꾸기 카드', '16_rooms_free': '방 바꾸기 (구독 없음)', '17_sheet_room': '방에서 연 구독 시트', '18_sea_room': '바닷가 방', '19_sea_stage': '바닷가 방 · 홈', '20_rooms_sea': '방 바꾸기 (바닷가 방 쓰는 중)',
+  '15_shop_rooms': '꾸미기 · 방 바꾸기 카드', '16_rooms_free': '방 바꾸기 (구독 없음)', '17_sheet_room': '방에서 연 구독 시트', '18_sea_room': '바닷가 방', '19_sea_stage': '바닷가 방 · 홈', '20_rooms_sea': '방 바꾸기 (바닷가 방 쓰는 중)', '21_first_confirm': '첫 동작을 가르치기 전 확인',
 };
 async function shot(name) { await sleep(500); const { data } = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(outDir, name + '.png'), Buffer.from(data, 'base64')); }
 async function open(state, path, ready, h = 844) {
@@ -211,8 +212,16 @@ async function main() {
   await tap('원하는 소품'); await type('낚싯대'); await shot('4_prop_ask');
   await tap('알려주기'); await sleep(600);
   check('원하는 소품은 짧은 말만 보냄', JSON.stringify(rpcs('request_motion')) === JSON.stringify([{ p_keyword: '낚싯대', p_category: 'prop' }]), rpcs('request_motion'));
-  await tap('하몽에게 알려주기');
+  const ONE = '무료로는 하나만 가르칠 수 있어';
+  check('힘든 말·소품 신청 때는 확인 창이 안 뜸', !(await has(ONE)));
+  await tap('하몽에게 알려주기'); await until(() => has(ONE), '확인 창'); await sleep(500);
+  check('가르치기 전에 말과 모습을 보여 주고 한 번 물음', rpcs('teach_motion').length === 0 && await has('기록에 등산이 나오면 걷기 + 배낭·지팡이 동작을 해 줄 거야') && await has('고치려면 구독이 필요해'));
+  await shot('21_first_confirm');
+  await tap('취소'); await sleep(500);
+  check('취소하면 저장 안 하고 고르던 그대로', rpcs('teach_motion').length === 0 && !(await has(ONE)) && await ev(`[...document.querySelectorAll('input')].some((i) => i.value === '등산')`));
+  await tap('하몽에게 알려주기'); await tap('이걸로 할래');
   await until(() => has('하몽이 배운 동작'), '배운 동작');
+  check('구독이 없으면 배운 동작에 바꾸기가 없음', !(await find('등산 바꾸기')));
   check('첫 동작은 구독 없이 저장', JSON.stringify(rpcs('teach_motion')) === JSON.stringify([{ p_clip: 'hike_walk', p_word: '등산' }]) && !(await has(NEED)), rpcs('teach_motion'));
   check('배운 동작 카드', await has('걷기 + 배낭·지팡이') && await has('하몽이 등산을 배웠어!'));
   check('다른 단짝들 칸은 비었으면 안 보임', !(await has('다른 단짝들이 배운 동작')));
@@ -260,11 +269,21 @@ async function main() {
   for (const [v, t] of [['none', '불러올 구독을 찾지 못했어'], ['error', '결제가 끝나지 않았어']]) { await fakeBuy({ restore: v }); await tap('이전 구독 불러오기'); check(`복원 결과 ${v}`, await has(t)); }
   await fakeBuy({ buy: 'cancelled' }); await tap('연 24,000원으로 구독하기');
   check('결제창을 닫으면 아무 말 없이 그대로', await has(NEED) && !(await has('결제가 끝나지 않았어')));
-  await tap('구독 없이 등산을 테니스로 바꾸기');
+  check('구독 없이 바꾸는 길이 없음', !(await ev(`/구독 없이/.test(document.body.innerText)`)) && rpcs('change_motion').length === 0);
+
+  // 3-2. 구독 중에는 가르친 동작을 바꿀 수 있음 / 그사이 구독이 끝나면 시트
+  await open({ motions: [HIKE], sub: sub('csw.monthly', 'active', 30) }, '/maker', '하나 더 만들기');
+  await tap('등산 바꾸기');
+  check('바꾸기 화면에 지금 것이 들어 있음', await has('이걸로 바꾸기') && await ev(`[...document.querySelectorAll('input')].some((i) => i.value === '등산')`));
+  await tap('라켓'); await tap('뛰기'); await word('테니스'); await tap('이걸로 바꾸기');
   await until(() => has('하몽이 테니스를 배웠어!'), '바꿈');
-  check('구독 없이 바꾸기', JSON.stringify(rpcs('change_motion')) === JSON.stringify([{ p_id: 1, p_clip: 'tennis_hop', p_word: '테니스' }]) && !(await has(NEED)));
-  await tap('테니스 바꾸기');
-  check('바꾸기 화면에 지금 것이 들어 있음', await has('이걸로 바꾸기') && await ev(`[...document.querySelectorAll('input')].some((i) => i.value === '테니스')`));
+  check('구독 중에는 바꾸기', JSON.stringify(rpcs('change_motion')) === JSON.stringify([{ p_id: 1, p_clip: 'tennis_hop', p_word: '테니스' }]) && rpcs('teach_motion').length === 0);
+  await tap('테니스 바꾸기'); S.sub = null; await word('배드민턴'); await tap('이걸로 바꾸기');
+  await until(() => has(NEED), '구독 시트');
+  check('바꾸는 사이 구독이 끝났으면 구독 시트', S.motions[0].word === '테니스');
+  await open({ sub: sub('csw.monthly', 'active', 30) }, '/maker', '첫 동작은 무료야');
+  await word('등산'); await tap('하몽에게 알려주기'); await until(() => has('하몽이 등산을 배웠어!'), '구독 중 첫 동작');
+  check('구독 중이면 첫 동작도 확인 없이 바로', rpcs('teach_motion').length === 1);
 
   } else if (part === '4') {
   // 8. 방 바꾸기

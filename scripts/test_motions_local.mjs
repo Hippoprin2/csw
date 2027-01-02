@@ -35,7 +35,7 @@ const files = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.end
 for (const f of files) {
   try { await db.exec(sqlOf(f)); } catch (e) { console.error('migration 실패', f, e.message); process.exit(1); }
 }
-for (const f of files.slice(-3)) await db.exec(sqlOf(f)); // 두 번 적용해도 되는지
+for (const f of files.slice(-4)) await db.exec(sqlOf(f)); // 두 번 적용해도 되는지
 console.log(`migration ${files.length}개 적용`);
 
 let bad = 0, count = 0;
@@ -82,11 +82,15 @@ const first = await teach(A, 'hike_walk', '  등산  ');
 check('첫 동작은 무료', first.rows?.[0].word === '등산', first);
 check('두 번째는 구독 필요', (await teach(A, 'tennis_hop', '테니스')).err?.includes('subscription_required'));
 const ch = (id, c, w, u = A) => as(u, `select * from change_motion($1, $2, $3)`, [id, c, w]);
-check('무료 동작은 바꿀 수 있음', (await ch(first.rows[0].id, 'tennis_hop', '테니스')).rows?.[0].clip_id === 'tennis_hop');
+check('무료 동작은 못 바꿈 (다른 동작·말만·모습만)', (await Promise.all([['tennis_hop', '테니스'], ['hike_walk', '산책'], ['hike_stand', '등산']].map(([c, w]) => ch(first.rows[0].id, c, w)))).every((r) => r.err?.includes('subscription_required')));
+check('거절된 뒤에도 가르친 그대로', JSON.stringify((await as(A, `select clip_id, word from user_motions`)).rows) === JSON.stringify([{ clip_id: 'hike_walk', word: '등산' }]));
+await q(`insert into testers (user_id) values ($1)`, [A]); // 권한 있는 동안 바꾸기
+check('권한이 있으면 바꿀 수 있음', (await ch(first.rows[0].id, 'tennis_hop', '테니스')).rows?.[0].clip_id === 'tennis_hop');
 check('없는 조합 거절', (await ch(first.rows[0].id, 'tennis_sit', '테니스')).err?.includes('bad_clip'));
 check('21자·빈 말 거절', (await ch(first.rows[0].id, 'mic_sway', 'ㄱ'.repeat(21))).err?.includes('bad_word') && (await ch(first.rows[0].id, 'mic_sway', ' ')).err?.includes('bad_word'));
-const B = await member();
+const B = await member(); await q(`insert into testers (user_id) values ($1)`, [B]);
 check('남의 동작은 안 보이고 못 바꿈', (await as(B, `select * from user_motions`)).rows.length === 0 && (await ch(first.rows[0].id, 'mic_sway', 'x', B)).err?.includes('not_found'));
+await q(`delete from testers where user_id in ($1, $2)`, [A, B]);
 check('표에 바로 넣기·고치기·지우기 안 됨', (await as(B, `insert into user_motions (user_id, clip_id, word) values ($1, 'mic_sway', 'x')`, [B])).err && (await as(A, `update user_motions set word = 'x'`)).err && (await as(A, `delete from user_motions`)).err);
 check('조합 표는 앱에서 못 고침', !!(await as(A, `update maker_clips set public_name = 'x'`)).err);
 const N2 = await user(true); await as(N2, `select give_consent('2027-01-02')`, [], true);
@@ -125,7 +129,7 @@ check('유예 중에는 권한 있음', (await access(A)).access === true);
 check('결제 실패 해지 알림은 유예를 안 덮음', (await apply(ev('CANCELLATION', A, { transaction_id: 't2', cancel_reason: 'BILLING_ERROR' }))) === 'ignored' && (await access(A)).access === true);
 check('만료', (await apply(ev('EXPIRATION', A, { transaction_id: 't2', expiration_at_ms: now - 1000 }))) === 'expired' && (await access(A)).access === false);
 check('끝나도 가르친 동작은 그대로', (await as(A, `select word from user_motions order by id`)).rows.length === 2);
-check('끝나면 새로 가르치기만 구독 필요, 바꾸기는 됨', (await teach(A, 'mic_sway', '노래')).err?.includes('subscription_required') && !(await ch(first.rows[0].id, 'hike_walk', '등산')).err);
+check('끝나면 새로 가르치기도 바꾸기도 구독 필요', (await teach(A, 'mic_sway', '노래')).err?.includes('subscription_required') && (await ch(first.rows[0].id, 'hike_walk', '등산')).err?.includes('subscription_required'));
 check('끝나도 기록됨', !(await win(A)).err);
 await apply(ev('INITIAL_PURCHASE', A, { transaction_id: 't3' }));
 check('환불되면 권한 없음', (await apply(ev('CANCELLATION', A, { transaction_id: 't3', cancel_reason: 'CUSTOMER_SUPPORT', price: -2.1 }))) === 'refunded' && (await access(A)).access === false);

@@ -14,7 +14,7 @@ import { canTeach } from '@/lib/subscription';
 import { useApp } from '@/state/app';
 import { Btn, H } from '@/ui/kit';
 import { Pet } from '@/ui/Pet';
-import { Sheet, st as sheetSt } from '@/ui/Sheet';
+import { Confirm, Sheet, st as sheetSt } from '@/ui/Sheet';
 import { SubscribeSheet } from '@/ui/SubscribeSheet';
 import { C, H as HT, R } from '@/ui/theme';
 
@@ -37,7 +37,8 @@ function Preview({ clip }: { clip: MakerClip }) {
 }
 
 // 꾸미기 › 동작 만들기 (MONETIZATION 5-2장, 시안 design/monetization/maker sheet2·3)
-// 고르고 보는 것은 누구나 자유. 첫 동작은 무료, 둘째부터 '알려주기'를 눌렀을 때만 구독 시트. 가르친 것은 언제든 바꿀 수 있고 구독이 끝나도 남음
+// 고르고 보는 것은 누구나 자유. 첫 동작은 무료, 둘째부터 '알려주기'를 눌렀을 때만 구독 시트.
+// 무료는 하나 가르치면 끝(가르치기 전에 한 번 확인), 고치기는 구독 중에만 (2027-01-02 대표 결정). 가르친 것은 구독이 끝나도 남음
 export default function Maker() {
   const { profile, motions, reloadMotions, access } = useApp();
   const pet = profile?.pet_name ?? '단짝';
@@ -48,6 +49,7 @@ export default function Maker() {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [paywall, setPaywall] = useState(false);
+  const [sure, setSure] = useState(false); // 무료 하나를 가르치기 전 확인
   const [ask, setAsk] = useState(false);
   const [askWord, setAskWord] = useState('');
 
@@ -60,6 +62,7 @@ export default function Maker() {
   const find = (prop: string, move: string) => clips?.find((c) => c.prop === prop && c.move === move);
   const props = (clips ?? []).filter((c, i, a) => a.findIndex((x) => x.prop === c.prop) === i);
   const moves = [...(clips ?? [])].sort((a, b) => a.move_sort - b.move_sort).filter((c, i, a) => a.findIndex((x) => x.move === c.move) === i);
+  const subscribed = canTeach(access, 1); // 더 가르치기·고치기 (상태를 못 읽었으면 true, 서버가 판단)
   const clip = draft ? find(draft.prop, draft.move) : undefined;
   const word = draft?.word.trim() ?? '';
 
@@ -90,7 +93,9 @@ export default function Maker() {
   }
   const submit = () => {
     if (!draft || !word) return;
-    if (draft.id === null && !canTeach(access, motions.length)) setPaywall(true);
+    if (safetyKeywordHit(word)) { save(draft.id); return; }
+    if (motions.length && !subscribed) setPaywall(true);
+    else if (!motions.length && !(access && subscribed)) setSure(true);
     else save(draft.id);
   };
 
@@ -171,9 +176,11 @@ export default function Maker() {
                 <View style={{ flex: 1 }}>
                   <Text style={st.mineWord}>{m.word}</Text>
                   <Text style={st.mineCombo}>{m.clip.move_name} + {m.clip.prop_name}</Text>
-                  <Pressable onPress={() => change(m)} style={st.small} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${m.word} 바꾸기`}>
-                    <Text style={st.smallText}>바꾸기</Text>
-                  </Pressable>
+                  {subscribed ? (
+                    <Pressable onPress={() => change(m)} style={st.small} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${m.word} 바꾸기`}>
+                      <Text style={st.smallText}>바꾸기</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
             ))}
@@ -200,8 +207,12 @@ export default function Maker() {
         )}
       </ScrollView>
 
-      <SubscribeSheet visible={paywall} onClose={() => setPaywall(false)} from="maker" taught={motions} next={word}
-        onSubscribed={() => save(null)} onReplace={() => save(motions[0].id)} />
+      <SubscribeSheet visible={paywall} onClose={() => setPaywall(false)} from="maker" taught={motions}
+        onSubscribed={() => save(draft?.id ?? null)} />
+
+      <Confirm visible={sure} title="무료로는 하나만 가르칠 수 있어" confirm="이걸로 할래"
+        body={`기록에 ${iGa(word)} 나오면 ${clip?.move_name} + ${clip?.prop_name} 동작을 해 줄 거야.\n가르친 뒤에 고치려면 구독이 필요해. 이걸로 할까?`}
+        onConfirm={() => { setSure(false); save(null); }} onCancel={() => setSure(false)} />
 
       <Sheet visible={ask} onClose={() => setAsk(false)}>
         <Text style={sheetSt.title}>어떤 소품이 있으면 좋겠어?</Text>
@@ -246,8 +257,8 @@ const st = StyleSheet.create({
   mine: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.accentBg, borderRadius: R.cardLg, paddingVertical: 12, paddingHorizontal: 18, marginBottom: 8 },
   mineImg: { width: 96, height: 124 },
   mineWord: { fontSize: 18, fontWeight: '800', color: C.ink },
-  mineCombo: { fontSize: 13, color: C.muted, marginTop: 4, marginBottom: 12 },
-  small: { alignSelf: 'flex-start', height: 34, justifyContent: 'center', paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.bg },
+  mineCombo: { fontSize: 13, color: C.muted, marginTop: 4 },
+  small: { marginTop: 12, alignSelf: 'flex-start', height: 34, justifyContent: 'center', paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.bg },
   smallText: { fontSize: 13, fontWeight: '800', color: C.accentInk },
   note: { fontSize: 13, color: C.muted, textAlign: 'center', marginTop: 6, marginBottom: 14 },
   shared: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

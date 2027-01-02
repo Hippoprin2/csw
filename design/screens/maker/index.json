@@ -78,5 +78,9 @@
  {
   "file": "20_rooms_sea.png",
   "title": "방 바꾸기 (바닷가 방 쓰는 중)"
+ },
+ {
+  "file": "21_first_confirm.png",
+  "title": "첫 동작을 가르치기 전 확인"
  }
 ]
