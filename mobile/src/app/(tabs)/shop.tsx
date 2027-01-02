@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
 
+import { ROOMS, roomOf } from '@/data/roomThemes';
 import { THUMBS } from '@/data/world';
 import { api, friendlyError } from '@/lib/api';
 import { track } from '@/lib/analytics';
@@ -91,6 +92,14 @@ export default function Shop() {
           </View>
           <Icon name="chevronRight" size={18} color={C.accentInk} />
         </Pressable>
+        <Pressable onPress={() => router.push('/rooms')} style={({ pressed }) => [st.maker, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button" accessibilityLabel="방 바꾸기">
+          <Image source={ROOMS[ROOMS.length - 1].card} style={st.roomImg} contentFit="cover" accessibilityIgnoresInvertColors />
+          <View style={{ flex: 1 }}>
+            <Text style={st.makerTitle}>방 바꾸기</Text>
+            <Text style={st.makerSub}>지금은 {ROOMS.find((r) => r.id === roomOf(profile?.room_theme))?.name}</Text>
+          </View>
+          <Icon name="chevronRight" size={18} color={C.accentInk} />
+        </Pressable>
         <View style={st.grid}>
           {roomItems.map((it) => {
             const own = ownedMap.has(it.id);
@@ -139,6 +148,7 @@ const st = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: C.bg, maxWidth: 520, width: '100%', alignSelf: 'center' },
   maker: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.accentBg, borderRadius: R.card, paddingVertical: 10, paddingHorizontal: 16, marginBottom: 14 },
   makerImg: { width: 60, height: 76 },
+  roomImg: { width: 60, height: 60, borderRadius: R.card },
   makerTitle: { fontSize: 16, fontWeight: '800', color: C.ink },
   makerSub: { fontSize: 13, color: C.muted, marginTop: 3 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

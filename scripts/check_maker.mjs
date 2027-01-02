@@ -1,4 +1,4 @@
-// 동작 만들기·구독 시트·축하 연결·설정 표시 화면 확인 + 스크린샷. 서버는 전부 가짜 응답(운영 DB·함수에 요청 0개, 계정 안 만듦)
+// 동작 만들기·방 바꾸기·구독 시트·축하 연결·설정 표시 화면 확인 + 스크린샷. 서버는 전부 가짜 응답(운영 DB·함수에 요청 0개, 계정 안 만듦)
 // 사용: (cd mobile && npx expo export -p web --output-dir <dist>) 뒤  node scripts/check_maker.mjs <dist> <outdir>
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -11,8 +11,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [dist, outDir, part] = process.argv.slice(2);
 if (!dist || !outDir) { console.error('사용: node scripts/check_maker.mjs <dist> <outdir>'); process.exit(2); }
 mkdirSync(outDir, { recursive: true });
-if (!part) { // 세 부분을 동시에 (따로 도는 크롬 3개, 약 40초)
-  const codes = await Promise.all([1, 2, 3].map((n) => new Promise((done) => {
+if (!part) { // 네 부분을 동시에 (따로 도는 크롬 4개, 약 40초)
+  const codes = await Promise.all([1, 2, 3, 4].map((n) => new Promise((done) => {
     let out = '';
     const c = spawn(process.execPath, [fileURLToPath(import.meta.url), dist, outDir, String(n)]);
     c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
@@ -54,8 +54,8 @@ function fake(method, path, body) {
   calls.push([p.split('/').pop(), b]);
   const live = S.sub && S.sub.status !== 'expired' && (!S.subAfter || calls.filter((c) => c[0] === 'access_state').length >= S.subAfter); // subAfter = 결제 알림이 늦게 옴
   const T = {
-    '/rest/v1/profiles': { id: UID, pet_name: '하몽', notify_enabled: true, notify_time: '21:00:00', consented_at: kst0(-20), onboarded_at: kst0(-20), first_crop_used: true, signed_up_at: kst0(-20) },
-    '/rest/v1/wins': S.wins, '/rest/v1/items': [], '/rest/v1/crops': [], '/rest/v1/owned_items': [], '/rest/v1/harvest_bag': [], '/rest/v1/harvest_unlocks': [],
+    '/rest/v1/profiles': { id: UID, pet_name: '하몽', notify_enabled: true, notify_time: '21:00:00', consented_at: kst0(-20), onboarded_at: kst0(-20), first_crop_used: true, signed_up_at: kst0(-20), room_theme: S.room ?? 'basic', room_kept: S.kept ?? null },
+    '/rest/v1/wins': S.wins, '/rest/v1/items': S.items ?? [], '/rest/v1/crops': [], '/rest/v1/owned_items': S.owned ?? [], '/rest/v1/harvest_bag': [], '/rest/v1/harvest_unlocks': [],
     '/rest/v1/subscriptions': live ? [S.sub] : [],
     '/rest/v1/rpc/access_state': { access: !!S.tester || !!live, tester: !!S.tester, trial_ends_at: null, sub_expires_at: live ? S.sub.expires_at : null, sub_status: live ? S.sub.status : null },
     '/rest/v1/rpc/seed_balance': 9, '/rest/v1/rpc/jar_summary': { current_jar: 1, total: 0, jars: [] }, '/rest/v1/rpc/garden_state': [],
@@ -80,6 +80,11 @@ function fake(method, path, body) {
     else if (S.motions.length && !S.tester && !live) return [400, { code: 'P0001', message: 'subscription_required' }];
     else S.motions = [...S.motions, { id: S.motions.length + 1, word: b.p_word, clip: b.p_clip }];
     return [200, null];
+  }
+  if (p === '/rest/v1/rpc/set_room') { // 규칙 자체는 scripts/test_motions_local.mjs가 진짜 SQL로 봄
+    if (b.p_room !== 'basic' && b.p_room !== S.kept && !S.tester && !live) return [400, { code: 'P0001', message: 'subscription_required' }];
+    S.room = b.p_room; if (b.p_room !== 'basic') S.kept = b.p_room;
+    return [200, { room_theme: S.room, room_kept: S.kept ?? null }];
   }
   if (p in T) return [200, T[p]];
   unknown.push(method + ' ' + p);
@@ -142,6 +147,7 @@ const TITLES = {
   '1_shop_card': '꾸미기 · 동작 만들기 카드', '2_maker_first': '첫 동작 (무료)', '3_maker_pick': '소품을 바꾸면', '4_prop_ask': '찾는 소품이 없을 때', '5_maker_learned': '배운 동작',
   '6_home_motion': '기록하면 배운 동작으로', '7_sheet_second': '둘째 동작부터 구독', '8_not_ready': '결제 준비 중 안내', '9_after_buy': '구독 뒤 바로 배움', '10_maker_shared': '다른 단짝들이 배운 동작',
   '11_settings_none': '설정 · 구독 없음', '12_sheet_settings': '설정 · 구독 둘러보기', '13_settings_monthly': '설정 · 월간 구독 중', '14_settings_cancelled': '설정 · 해지함',
+  '15_shop_rooms': '꾸미기 · 방 바꾸기 카드', '16_rooms_free': '방 바꾸기 (구독 없음)', '17_sheet_room': '방에서 연 구독 시트', '18_sea_room': '바닷가 방', '19_sea_stage': '바닷가 방 · 홈', '20_rooms_sea': '방 바꾸기 (바닷가 방 쓰는 중)',
 };
 async function shot(name) { await sleep(500); const { data } = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(outDir, name + '.png'), Buffer.from(data, 'base64')); }
 async function open(state, path, ready, h = 844) {
@@ -260,6 +266,40 @@ async function main() {
   await tap('테니스 바꾸기');
   check('바꾸기 화면에 지금 것이 들어 있음', await has('이걸로 바꾸기') && await ev(`[...document.querySelectorAll('input')].some((i) => i.value === '테니스')`));
 
+  } else if (part === '4') {
+  // 8. 방 바꾸기
+  const PLACED = ['curtain', 'frame', 'wall_clock', 'string_lights', 'bookshelf', 'bed', 'aquarium', 'rug', 'low_table', 'lamp', 'cushion', 'big_plant'];
+  const owned = PLACED.map((item_id) => ({ item_id, placed: true }));
+  const sea = async () => (await imgs()).match(/room_themes\/sea\/\w+/g)?.length ?? 0;
+  await open({ owned }, '/shop', '방 꾸미기');
+  check('꾸미기에 방 바꾸기 카드', await has('지금은 처음 방')); await shot('15_shop_rooms');
+  await tap('방 바꾸기'); await until(() => has('방 분위기만 바뀌어'), '방 바꾸기 화면'); await sleep(800);
+  check('지금 방과 구독 표시', await has('지금 이 방') && await has('구독하면 쓸 수 있어')); await shot('16_rooms_free');
+  await tap('바닷가 방, 구독하면 쓸 수 있어'); await until(() => has('바닷가 방은 구독하면 쓸 수 있어'), '구독 시트'); await sleep(400);
+  check('구독 시트: 끝나도 쓰던 방은 그대로', await has('구독이 끝나도 쓰던 방은 그대로야') && rpcs('set_room').length === 0);
+  check('아직 없는 방을 약속하지 않음', !(await has('숲속')) && !(await has('밤하늘')) && !(await has('한 달 책'))); await shot('17_sheet_room');
+  await tap('나중에'); await sleep(500);
+  check('나중에 = 그대로', await has('방 분위기만 바뀌어') && rpcs('set_room').length === 0);
+
+  await open({ owned, sub: sub('csw.monthly', 'active', 30), subAfter: 4 }, '/', '방'); // 실제 순서: 홈 → 꾸미기 → 방 바꾸기
+  await fakeBuy({ buy: 'ok' });
+  await tap('꾸미기'); await tap('방 바꾸기'); await tap('바닷가 방, 구독하면 쓸 수 있어'); await tap('월 3,000원으로 구독하기');
+  await until(() => has('와, 창밖에 바다가 보여!'), '구독 뒤 바뀐 방', 15000); await sleep(1500);
+  check('구독하면 고르던 방으로 바로 바뀌고 홈에서 보임', rpcs('set_room').length === 1 && (await ev('location.pathname')) === '/' && await sea() >= PLACED.length + 2, [await ev('location.pathname'), await sea()]);
+  check('방 보기로 열려서 바뀐 방이 또렷하게 보임', !!(await find('단짝 보기')));
+  check('처음 방 그림이 섞이지 않음', !/assets\/world\/room\/(?!jar_)/.test(await imgs())); await shot('18_sea_room');
+
+  await open({ owned, room: 'sea', kept: 'sea' }, '/', '방'); await sleep(1200);
+  check('구독이 끝나도 바닷가 방 그대로', await sea() >= PLACED.length + 2); await shot('19_sea_stage');
+  await open({ owned, room: 'sea', kept: 'sea' }, '/rooms', '지금 이 방'); await sleep(600); await shot('20_rooms_sea');
+  await tap('처음 방'); await until(() => has('역시 우리 방이 편하다!'), '처음 방'); await sleep(800);
+  check('처음 방으로 돌아옴', await sea() === 0 && JSON.stringify(rpcs('set_room')) === JSON.stringify([{ p_room: 'basic' }]), await sea());
+  await open({ owned, kept: 'sea' }, '/rooms', '지금 이 방');
+  check('쓰던 방은 구독 없이 다시 고를 수 있음', !(await has('구독하면 쓸 수 있어'))); await tap('바닷가 방');
+  await until(() => has('와, 창밖에 바다가 보여!'), '다시 바닷가 방');
+  await open({ room: 'forest' }, '/', '방'); await sleep(800);
+  check('앱이 모르는 방이면 처음 방', /assets\/world\/room\/background/.test(await imgs()));
+
   } else {
   // 4. 구독하면 바로 배움 (결제 알림이 조금 늦게 오는 경우)
   await open({ motions: [HIKE], sub: sub('csw.monthly', 'active', 30), subAfter: 4 }, '/maker', '하나 더 만들기');
@@ -294,10 +334,10 @@ async function main() {
   check('구독 없음', await has('지금은 구독 없이 쓰는 중') && !(await has('까지 무료')));
   await shot('11_settings_none');
   await tap('구독 둘러보기');
-  check('설정에서 연 시트', await has('동작을 더 가르칠 수 있어') && await has('첫 동작은 무료야') && !(await ev(`/구독 없이 .+ 바꾸기/.test(document.body.innerText)`)));
+  check('설정에서 연 시트', await has('이런 걸 더 할 수 있어') && await has('첫 동작은 무료야') && !(await ev(`/구독 없이 .+ 바꾸기/.test(document.body.innerText)`)));
   await shot('12_sheet_settings');
   await tap('나중에'); await sleep(500);
-  check('나중에 = 닫힘', !(await has('동작을 더 가르칠 수 있어')));
+  check('나중에 = 닫힘', !(await has('이런 걸 더 할 수 있어')));
   await open({ sub: M }, '/settings', '구독 관리');
   check('월간 구독 중', await has('월간 구독 중') && await has('3,000원') && await has('다음 결제') && await has(label(M.expires_at)) && !(await has('구독 둘러보기')));
   await shot('13_settings_monthly');

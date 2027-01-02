@@ -306,3 +306,12 @@
 - 화면: `(cd mobile && npx expo export -p web --output-dir <dist>)` 뒤 `node scripts/check_maker.mjs <dist> design/screens/maker`(서버는 전부 가짜, 크롬 3개 동시).
 - 운영 적용 뒤: `test_access.py`·`test_delete.py`(새 규칙으로 고쳐 둠)와 나머지 `test_*.py`.
 - 아직 못 본 것: 실제 스토어 결제(샌드박스), 폰에서 클립 내려받는 속도.
+
+## 2027-01-02 방 바꾸기 (MONETIZATION 5-3장) — ⏳ 운영 적용 전
+- 그림: `scripts/blender/room_themes.py`(색표 + 벽·창밖) → `ROOM_THEME=sea`로 `export_world.py … room` → `scripts/gen_room_themes.py sea <png 폴더>`가 WebP(`design/world/export/themes/sea/`), 앱 에셋(`mobile/assets/room_themes/`), `mobile/src/data/roomThemes.ts`를 만듦. 명령은 `gen_room_themes.py` 맨 위.
+- 카메라·가구 모양이 처음 방과 같아서 단짝·유리병 자리와 겹치는 순서는 `ROOM` 것을 그대로 쓰고, 배경·소품·유리문 그림만 다름. 상점 작은 그림은 처음 방 색 그대로.
+- ⚠ 방 소품을 고치거나 더하면: 처음 방 export → 테마마다 다시 export → `gen_room_themes.py`. 빠뜨리면 테마 방에서 그 소품이 안 보인다.
+- 방을 더할 때: `room_themes.py`의 THEMES·decor, `gen_room_themes.py`의 ROOMS, `RoomPage`의 FLOOR(+ theme.ts 바닥색), `rooms.tsx`의 HELLO, 서버 `set_room`의 목록.
+- 서버 `20270102000002_room_themes.sql`: `profiles.room_theme`(지금 방)·`room_kept`(구독 중 마지막으로 고른 방). 앱은 `set_room(방)`으로만 바꿈. 처음 방·`room_kept`는 누구나, 나머지는 `has_access`.
+- 앱: `app/rooms.tsx`(고르기), `lib/subscription.ts` `canUseRoom`, `state/app.tsx` `setRoom`, 구독 시트 `from="room"`. 앱이 모르는 방 이름이 오면 처음 방으로 그림.
+- 시험: `test_motions_local.mjs` 5번, `test_subscription_logic.mjs`, `check_maker.mjs` 4번째 부분(화면 15~20).

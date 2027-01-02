@@ -55,6 +55,7 @@ type Ctx = {
   setWins: React.Dispatch<React.SetStateAction<Win[]>>;
   setBalance: (n: number) => void;
   updateProfile: (patch: Partial<Profile>) => Promise<void>;
+  setRoom: (room: string) => Promise<void>; // 방 바꾸기 (서버가 구독을 확인)
   signOut: () => Promise<void>;
 };
 
@@ -237,6 +238,11 @@ export function AppProvider({ children }: PropsWithChildren) {
     setProfile(data as Profile);
   }, [uid]);
 
+  const setRoom = useCallback(async (room: string) => {
+    const r = await api.setRoom(room);
+    setProfile((p) => (p ? { ...p, ...r } : p));
+  }, []);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
   }, []);
@@ -256,9 +262,9 @@ export function AppProvider({ children }: PropsWithChildren) {
     profile: mine ? profile : null, access: mine ? access : null, reloadAccess, motions: mine ? motions : [], reloadMotions, wins: mine ? wins : [], jars: mine ? jars : EMPTY_JARS, reloadJars, yard: mine ? yard : EMPTY_YARD, reloadYard, balance: mine ? balance : 0,
     items, owned: mine ? owned : [], crops, plots: mine ? plots : [], bag: mine ? bag : {},
     unlocks: mine ? unlocks : [], dozing: mine && dozing, wakeGarden, celebration,
-    refresh, reloadRoom, reloadGarden, setWins, setBalance, updateProfile, signOut, celebrate,
+    refresh, reloadRoom, reloadGarden, setWins, setBalance, updateProfile, setRoom, signOut, celebrate,
   }), [authReady, uid, anonymous, loadedUid, mine, session, profile, access, reloadAccess, motions, reloadMotions, wins, jars, reloadJars, yard, reloadYard, balance, items, owned, crops, plots, bag, unlocks,
-    dozing, wakeGarden, celebration, refresh, reloadRoom, reloadGarden, updateProfile, signOut, celebrate]);
+    dozing, wakeGarden, celebration, refresh, reloadRoom, reloadGarden, updateProfile, setRoom, signOut, celebrate]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

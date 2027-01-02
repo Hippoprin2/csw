@@ -5,7 +5,7 @@
     {"title": "방 · 텃밭 · 마당", "dir": "design/screens", "files": ["05_room", "06_room_celebrate", "07_room_after", "08_garden", "09_yard_locked", "09_yard"]},
     {"title": "유리병 (기록 다시 보기)", "dir": "design/screens", "files": ["10_jar", "11_jar_search", "12_jar_search_result", "13_jar_detail"]},
     {"title": "꾸미기 · 설정 · 도움", "dir": "design/screens", "files": ["14_shop", "15_settings", "15b_settings_delete1", "15c_settings_delete2", "16_help"]},
-    {"title": "동작 만들기 · 구독 (가짜 데이터로 캡처, 운영 적용 전)", "dir": "design/screens/maker", "files": ["1_shop_card", "2_maker_first", "3_maker_pick", "4_prop_ask", "5_maker_learned", "6_home_motion", "7_sheet_second", "8_not_ready", "9_after_buy", "10_maker_shared", "11_settings_none", "12_sheet_settings", "13_settings_monthly", "14_settings_cancelled"]}
+    {"title": "동작 만들기 · 방 바꾸기 · 구독 (가짜 데이터로 캡처, 운영 적용 전)", "dir": "design/screens/maker", "files": ["1_shop_card", "2_maker_first", "3_maker_pick", "4_prop_ask", "5_maker_learned", "6_home_motion", "7_sheet_second", "8_not_ready", "9_after_buy", "10_maker_shared", "11_settings_none", "12_sheet_settings", "13_settings_monthly", "14_settings_cancelled", "15_shop_rooms", "16_rooms_free", "17_sheet_room", "18_sea_room", "19_sea_stage", "20_rooms_sea"]}
   ],
   "mocks": [
     {

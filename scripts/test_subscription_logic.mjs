@@ -1,6 +1,6 @@
 // 구독이 필요한지 판단·날짜 표시·알림 예약 계획·배운 말 찾기 테스트 (서버·기기 안 씀, 순수 함수만)
 // 사용: TZ=Asia/Seoul node --experimental-strip-types scripts/test_subscription_logic.mjs
-import { canTeach, dayLabel, expiryDay, planOf } from '../mobile/src/lib/subscription.ts';
+import { canTeach, canUseRoom, dayLabel, expiryDay, planOf } from '../mobile/src/lib/subscription.ts';
 import { planNotifications } from '../mobile/src/lib/notifyPlan.ts';
 import { matchMotion } from '../mobile/src/lib/motions.ts';
 import { eulReul, eunNeun, euro, iya } from '../mobile/src/lib/josa.ts';
@@ -46,6 +46,15 @@ eq('1년 뒤는 연도까지', dayLabel('2027-12-27', '2026-12-27'), '2027년 12
 eq('상품 → 월간', planOf('csw.monthly'), 'monthly');
 eq('상품 → 연간', planOf('csw.annual'), 'annual');
 eq('모르는 상품', planOf('x'), null);
+
+// 방 바꾸기: 처음 방은 누구나, 다른 방은 구독 · 테스터 · 마지막에 쓰던 방
+eq('구독 없이 바닷가 방', canUseRoom(acc(), 'sea', null, MID), false);
+eq('처음 방은 누구나', canUseRoom(acc(), 'basic', null, MID), true);
+eq('쓰던 방은 구독이 끝나도', canUseRoom(acc(), 'sea', 'sea', MID), true);
+eq('구독 중', canUseRoom(acc({ sub: sub(new Date(MID + 86400000).toISOString()) }), 'sea', null, MID), true);
+eq('끝난 구독', canUseRoom(acc({ sub: sub(new Date(MID - 1).toISOString()) }), 'sea', null, MID), false);
+eq('테스터', canUseRoom(acc({ tester: true }), 'sea', null, MID), true);
+eq('상태를 못 읽으면 막지 않음 (서버가 판단)', canUseRoom(null, 'sea', null, MID), true);
 
 // 알림 계획
 const base = { enabled: true, time: '21:00', recordedToday: false, lines: ['a', 'b', 'c'] };

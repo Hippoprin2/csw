@@ -26,6 +26,7 @@ P = {
     "yellow": (0.98, 0.78, 0.25), "lemon": (1.0, 0.86, 0.35),
     "sky": (0.55, 0.82, 0.98), "skyglass": (0.80, 0.91, 0.96),
     "blue": (0.42, 0.60, 0.86), "pink": (1.0, 0.65, 0.75),
+    "cheek": (1.0, 0.65, 0.75),         # 볼·귀 안쪽. 방 테마가 pink를 바꿔도 얼굴은 그대로
     "leaf": (0.50, 0.80, 0.55), "green": (0.50, 0.80, 0.55),
     "squirrel": (0.85, 0.57, 0.36),     # #D9925B 다람쥐 (new)
     "brown": (0.345, 0.21, 0.157),      # #583628 눈·코
@@ -338,11 +339,11 @@ def squirrel():
     for sx in (-1, 1):
         parts += [
             sph(f"SqEar{sx}", 0.032, (sx * 0.06, 0.0, 0.32), m, (0.8, 0.55, 1.3)),
-            sph(f"SqEarIn{sx}", 0.018, (sx * 0.06, -0.016, 0.318), M("pink", 0.8), (0.8, 0.4, 1.2)),
+            sph(f"SqEarIn{sx}", 0.018, (sx * 0.06, -0.016, 0.318), M("cheek", 0.8), (0.8, 0.4, 1.2)),
             sph(f"SqFoot{sx}", 0.04, (sx * 0.055, -0.06, 0.025), m, (1.0, 1.4, 0.65)),
             sph(f"SqPaw{sx}", 0.03, (sx * 0.075, -0.07, 0.13), m, (0.9, 1.0, 1.25)),
             sph(f"SqEye{sx}", 0.014, (sx * 0.042, -0.083, 0.258), M("brown", 0.35), (1, 0.6, 1.2)),
-            sph(f"SqCheek{sx}", 0.017, (sx * 0.066, -0.07, 0.205), M("pink", 0.8), (1, 0.4, 0.7)),
+            sph(f"SqCheek{sx}", 0.017, (sx * 0.066, -0.07, 0.205), M("cheek", 0.8), (1, 0.4, 0.7)),
         ]
     # tail: overlapping spheres rising behind the body and curling forward at the top
     for i, (ty, tz, r) in enumerate(((0.09, 0.05, 0.065), (0.13, 0.11, 0.075), (0.15, 0.18, 0.085), (0.15, 0.26, 0.088),
@@ -427,7 +428,7 @@ def frame():
         parts += [sph(f"FrEar{sx}", 0.018, (x + sx * 0.05, WALL_Y - 0.033, z + 0.045), M("hippo", 0.8), (1, 0.15, 1)),
                   sph(f"FrEye{sx}", 0.008, (x + sx * 0.03, WALL_Y - 0.042, z + 0.005), M("brown", 0.5), (1, 0.3, 1.2)),
                   sph(f"FrNose{sx}", 0.006, (x + sx * 0.018, WALL_Y - 0.042, z - 0.04), M("brown", 0.5), (1, 0.3, 1)),
-                  sph(f"FrCheek{sx}", 0.011, (x + sx * 0.055, WALL_Y - 0.04, z - 0.025), M("pink", 0.8), (1, 0.2, 0.7))]
+                  sph(f"FrCheek{sx}", 0.011, (x + sx * 0.055, WALL_Y - 0.04, z - 0.025), M("cheek", 0.8), (1, 0.2, 0.7))]
     return group("frame", parts)
 
 

@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ROOMS } from '@/data/roomThemes';
 import { track } from '@/lib/analytics';
 import { legalInApp, openLegal } from '@/lib/legal';
 import { eulReul, eunNeun, euro } from '@/lib/josa';
@@ -18,8 +19,8 @@ const CANCEL_PATH = Platform.OS === 'android'
   ? 'Google Play 프로필 › 결제 및 정기 결제 › 정기 결제'
   : 'iPhone 설정 › Apple 계정 › 구독';
 
-// 구독 시트 (MONETIZATION 5-2장, 시안 design/monetization/maker/sheet3). 기록은 늘 무료, 구독 = 동작을 더 가르치기
-// 여는 곳은 둘뿐: 동작 만들기에서 둘째 동작을 '알려주기' 할 때, 설정 › 구독 둘러보기
+// 구독 시트 (MONETIZATION 5-2·5-3장, 시안 design/monetization/maker/sheet3). 기록은 늘 무료, 구독 = 동작을 더 가르치기 + 방 바꾸기
+// 여는 곳은 셋뿐: 동작 만들기에서 둘째 동작을 '알려주기' 할 때, 방 바꾸기에서 처음 방이 아닌 방을 누를 때, 설정 › 구독 둘러보기
 // 구독 권한은 서버가 결제 알림(웹훅)을 받아야 생김 → 산 뒤 잠깐 기다리며 확인
 const WAIT_TRIES = 12, WAIT_MS = 2000;
 const NOTES: Partial<Record<BuyResult, string>> = {
@@ -30,8 +31,12 @@ const NOTES: Partial<Record<BuyResult, string>> = {
 };
 const LATE = '결제는 됐는데 확인이 조금 늦어지고 있어.\n잠시 뒤에 다시 열어 봐 줘.';
 
-export function SubscribeSheet({ visible, onClose, from, taught = [], next, onSubscribed, onReplace }: {
-  visible: boolean; onClose: () => void; from: 'maker' | 'settings';
+// 지금 실제로 고를 수 있는 방만 이름으로 적음 (없는 것을 약속하지 않음)
+const ROOM_NAMES = ROOMS.filter((r) => r.id !== 'basic').map((r) => r.name).join('·');
+const TITLE = { maker: () => '더 가르치려면 구독이 필요해', room: (n?: string) => `${eunNeun(n ?? '')} 구독하면 쓸 수 있어`, settings: () => '이런 걸 더 할 수 있어' };
+
+export function SubscribeSheet({ visible, onClose, from, taught = [], next, room, onSubscribed, onReplace }: {
+  visible: boolean; onClose: () => void; from: 'maker' | 'room' | 'settings'; room?: string; // room: 고르려던 방 이름
   taught?: Motion[]; next?: string; // maker: 이미 가르친 동작 / 지금 가르치려는 말
   onSubscribed?: () => void; onReplace?: () => void;
 }) {
@@ -86,10 +91,12 @@ export function SubscribeSheet({ visible, onClose, from, taught = [], next, onSu
   const perOf = (k: Plan) => (k === 'annual' && prices?.annual?.perMonth ? `1년 · 월 ${prices.annual.perMonth}꼴` : PLANS[k].per);
   return (
     <Sheet visible={visible && !away} onClose={onClose}>
-      <Text style={sheetSt.title}>{from === 'maker' ? '더 가르치려면 구독이 필요해' : '동작을 더 가르칠 수 있어'}</Text>
-      <Text style={[sheetSt.body, { marginBottom: 12 }]}>{from === 'maker' ? '' : '첫 동작은 무료야. '}구독하면 동작을 계속 더 만들 수 있어.</Text>
+      <Text style={sheetSt.title}>{TITLE[from](room)}</Text>
+      <Text style={[sheetSt.body, { marginBottom: 12 }]}>{from === 'settings' ? '첫 동작은 무료야. ' : ''}구독하면 동작을 계속 더 만들고, {ROOM_NAMES}도 쓸 수 있어.</Text>
       <View style={st.box}>
-        {one ? <Text style={st.boxOne}>{eunNeun(one.word)} 구독하지 않아도 그대로 네 거야</Text> : (
+        {one ? <Text style={st.boxOne}>{eunNeun(one.word)} 구독하지 않아도 그대로 네 거야</Text> : from === 'room' ? (
+          <Text style={st.boxOne}>구독이 끝나도 쓰던 방은 그대로야</Text>
+        ) : (
           <Text style={st.boxText}>
             구독하지 않아도 그대로야 · <Text style={st.keep}>기록하기·지난 기록</Text> · <Text style={st.keep}>방·텃밭·마당</Text> · <Text style={st.keep}>가르친 동작</Text>
           </Text>

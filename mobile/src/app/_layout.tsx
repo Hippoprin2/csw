@@ -42,6 +42,7 @@ function Gate() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="help" options={{ presentation: 'modal' }} />
         <Stack.Screen name="maker" />
+        <Stack.Screen name="rooms" />
         <Stack.Screen name="jar/[no]" />
         <Stack.Screen name="jar/search" />
         <Stack.Screen name="jar/list/[f]" />

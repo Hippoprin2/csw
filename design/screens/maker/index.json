@@ -54,5 +54,29 @@
  {
   "file": "14_settings_cancelled.png",
   "title": "설정 · 해지함"
+ },
+ {
+  "file": "15_shop_rooms.png",
+  "title": "꾸미기 · 방 바꾸기 카드"
+ },
+ {
+  "file": "16_rooms_free.png",
+  "title": "방 바꾸기 (구독 없음)"
+ },
+ {
+  "file": "17_sheet_room.png",
+  "title": "방에서 연 구독 시트"
+ },
+ {
+  "file": "18_sea_room.png",
+  "title": "바닷가 방"
+ },
+ {
+  "file": "19_sea_stage.png",
+  "title": "바닷가 방 · 홈"
+ },
+ {
+  "file": "20_rooms_sea.png",
+  "title": "방 바꾸기 (바닷가 방 쓰는 중)"
  }
 ]

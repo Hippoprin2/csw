@@ -14,6 +14,10 @@ import room as R
 import room_wide as RW
 import garden as G
 import yard as Y
+import room_themes as RT
+
+THEME = os.environ.get("ROOM_THEME")       # 방 테마만 따로 내보낼 때 (WHAT=room, 다른 OUT 폴더). 없으면 처음 방
+if THEME: RT.apply(THEME)
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 OUT = os.path.abspath(argv[0]); WHAT = argv[1] if len(argv) > 1 else "all"
@@ -195,6 +199,9 @@ def export_room():
     base = R.base(); cal = R.calendar(); door = RW.garden_door()
     cab, cab_front, slots = RW.glass_cabinet(0, split=True)
     base_objs = meshes(base) + meshes(cal) + meshes(door) + meshes(cab)
+    if THEME:
+        base_objs += meshes(RT.decor(THEME))
+        base_objs = [o for o in base_objs if not o.hide_render]   # 테마가 감춘 것(윗몰딩 등)이 다시 켜지지 않게
     front_objs = meshes(cab_front)
     hide(front_objs)
     B = render(os.path.join(TMP, "room_B.png"))
@@ -232,14 +239,17 @@ def export_room():
             "marbles": [round(mx0), round(my0), round(mx1 - mx0), round(my1 - my0)],
             "tap": [round(tx0), round(ty0), round(tx1 - tx0), round(ty1 - ty0)]})
     builders = dict(R.ITEMS); builders.update({f"harvest_{k}": v for k, v in R.HARVEST.items()})
-    catchers = base_objs
+    view_objs = [o for o in base_objs if o.name.startswith("View")]   # 창밖 풍경에는 방 소품 그림자가 지지 않게
+    catchers = [o for o in base_objs if o not in view_objs]
     entries = []
     for z, iid in enumerate(ROOM_ORDER):
         if iid == "PET" or (os.environ.get("ONLY") and iid not in os.environ["ONLY"].split(",")):
             continue
         g = builders[iid]()
         hide(base_objs); I = render(os.path.join(TMP, "I.png")); hide(base_objs, False)
+        hide(view_objs)
         S = shadow_pass(os.path.join(TMP, "S.png"), catchers, meshes(g))
+        hide(view_objs, False)
         L = layer(I, S)
         x, y, w, h = crop_bbox(L)
         save_png(L[y:y + h, x:x + w], os.path.join(d, f"{iid}.png"))

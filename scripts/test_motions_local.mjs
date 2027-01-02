@@ -1,4 +1,4 @@
-// 기록 무료·동작 만들기·결제 알림 서버 규칙 시험. 내 컴퓨터 안 임시 DB(PGlite)에 migration을 전부 올려서 봄 — 운영 DB에 접속하지 않음
+// 기록 무료·동작 만들기·결제 알림·방 바꾸기 서버 규칙 시험. 내 컴퓨터 안 임시 DB(PGlite)에 migration을 전부 올려서 봄 — 운영 DB에 접속하지 않음
 // 준비: 아무 임시 폴더에서 npm i @electric-sql/pglite
 // 사용: node scripts/test_motions_local.mjs <그 임시 폴더>
 import { readdirSync, readFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ const files = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.end
 for (const f of files) {
   try { await db.exec(sqlOf(f)); } catch (e) { console.error('migration 실패', f, e.message); process.exit(1); }
 }
-await db.exec(sqlOf(files.at(-1))); // 두 번 적용해도 되는지
+for (const f of files.slice(-2)) await db.exec(sqlOf(f)); // 두 번 적용해도 되는지
 console.log(`migration ${files.length}개 적용`);
 
 let bad = 0, count = 0;
@@ -143,6 +143,25 @@ check('모르는 계정: 보관만', (await apply(ev('INITIAL_PURCHASE', '$RCAno
 check('시험 알림: 보관만', (await apply({ id: 'x1', type: 'TEST', app_user_id: 'x', event_timestamp_ms: now, store: 'APP_STORE' })) === 'ignored');
 check('앱에서 구독 표·알림 표 못 고침', !!(await as(E, `update subscriptions set expires_at = now() + interval '9 years'`)).err && !!(await as(E, `select * from subscription_events`)).err);
 check('클립 저장소 = 공개 읽기, webp만', JSON.stringify(await q(`select public, allowed_mime_types t from storage.buckets where id = 'motions'`)) === JSON.stringify([{ public: true, t: ['image/webp'] }]));
+
+// 5. 방 바꾸기
+const room = (u, r, anon = false) => as(u, `select set_room($1) r`, [r], anon);
+const now2 = async (u) => (await as(u, `select room_theme, room_kept from profiles`)).rows[0];
+const R = await member();
+check('처음에는 처음 방', JSON.stringify(await now2(R)) === JSON.stringify({ room_theme: 'basic', room_kept: null }));
+check('구독 없이 바닷가 방 안 됨', (await room(R, 'sea')).err?.includes('subscription_required') && (await now2(R)).room_theme === 'basic');
+check('처음 방은 누구나', !(await room(R, 'basic')).err);
+check('없는 방·빈 값 거절', (await room(R, 'forest')).err?.includes('bad_room') && (await room(R, null)).err?.includes('bad_room'));
+check('프로필을 직접 고쳐서 바꿀 수 없음', !!(await as(R, `update profiles set room_theme = 'sea'`)).err && !!(await as(R, `update profiles set room_kept = 'sea'`)).err);
+const N3 = await user(true); await as(N3, `select give_consent('2027-01-02')`, [], true);
+check('가입 전에는 못 바꿈', (await room(N3, 'basic', true)).err?.includes('signup_required'));
+await apply(ev('INITIAL_PURCHASE', R, { transaction_id: 'r1', original_transaction_id: 'r1' }));
+const s1 = await room(R, 'sea');
+check('구독 중에는 바꿈', JSON.stringify(s1.rows?.[0].r) === JSON.stringify({ room_kept: 'sea', room_theme: 'sea' }), s1);
+await apply(ev('EXPIRATION', R, { transaction_id: 'r1', original_transaction_id: 'r1', expiration_at_ms: now - 1000 }));
+check('구독이 끝나도 쓰던 방 그대로', (await access(R)).access === false && (await now2(R)).room_theme === 'sea');
+check('처음 방으로 갔다가 쓰던 방으로 돌아올 수 있음', !(await room(R, 'basic')).err && !(await room(R, 'sea')).err && (await now2(R)).room_theme === 'sea');
+check('다른 사람 방은 그대로', (await now2(E)).room_theme === 'basic');
 
 console.log(bad ? `${bad} FAILED` : `ALL PASS ${count}`);
 process.exit(bad ? 1 : 0);

@@ -8,6 +8,7 @@ import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } f
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { roomArt, roomOf, type RoomArt, type RoomId } from '@/data/roomThemes';
 import { CANVAS, ICONS, ROOM } from '@/data/world';
 import { PET_ASPECT, PET_TAP_REACTIONS } from '@/data/petClips';
 import { api, friendlyError } from '@/lib/api';
@@ -61,6 +62,7 @@ function useLayoutViewportHeight() {
 // 웹: 입력칸 포커스 파란 테두리 없앰 (사파리는 outlineWidth 0만으론 남음, RN 타입엔 'none'이 없어 캐스팅)
 const WEB_NO_OUTLINE = (Platform.OS === 'web' ? { outlineStyle: 'none' } : null) as unknown as TextStyle;
 
+const FLOOR: Record<RoomId, string> = { basic: ART.roomFloor, sea: ART.roomFloorSea }; // 그림 아래를 이어 칠하는 바닥색
 let keptCamX: number = ROOM.view.start_x; // 둘러본 위치 유지 (앱을 켜 둔 동안). 처음엔 단짝 가운데(= 예전 방)
 
 const store = {
@@ -293,7 +295,10 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
   const unlocked = (c: string) => (bag[c] ?? 0) > 0;
   const vaseCrop = unlocked('tulip') && unlocked('sunflower') ? (vase === 'sunflower' ? 'sunflower' : 'tulip')
     : unlocked('tulip') ? 'tulip' : unlocked('sunflower') ? 'sunflower' : null;
-  const shown = ROOM.items.filter((it) => {
+  // 고른 방의 그림 (자리·크기는 어느 방이든 ROOM과 같음)
+  const roomId = roomOf(profile?.room_theme);
+  const art: RoomArt = roomArt(roomId);
+  const shown = art.items.filter((it) => {
     if (it.id.startsWith('harvest_')) {
       const crop = it.id.slice('harvest_'.length);
       return it.slot === 'sill_vase' ? crop === vaseCrop : unlocked(crop);
@@ -303,7 +308,7 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
   const nameOf = (id: string) => items.find((i) => i.id === id)?.name ?? crops.find((c) => `harvest_${c.id}` === id)?.deco_name;
   const back = shown.filter((it) => it.z < ROOM.pet.z);
   const front = shown.filter((it) => it.z > ROOM.pet.z);
-  const draw = (it: (typeof ROOM.items)[number]) => (
+  const draw = (it: RoomArt['items'][number]) => (
     <SpaceImage key={it.id} source={it.source} rect={it} s={sc} fadeIn={newItemId === it.id} label={nameOf(it.id)} />
   );
   const vaseItem = vaseCrop && unlocked('tulip') && unlocked('sunflower') ? ROOM.items.find((i) => i.id === `harvest_${vaseCrop}`) : null;
@@ -331,7 +336,7 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
   }
 
   // 유리장: 닫힌 병 중 최근 12개 (슬롯 0 = 그중 가장 오래된 병). 모든 병은 유리병 탭 선반에 그대로 (R3)
-  const JC = ROOM.jarCabinet;
+  const JC = art.jarCabinet;
   const cab = jars.jars.filter((j) => j.no < jars.current_jar && j.count > 0).sort((a, b) => a.no - b.no).slice(-JC.slots.length);
   // 넓은 방(2160) 끌어서 둘러보기 (manifest spaces.room.view): 카드는 1080 창, 끝에서 더 끌면 옆 공간으로. 자동 복귀 없음
   const V = ROOM.view;
@@ -424,9 +429,9 @@ export function RoomPage({ pager, nav, pageH = 0, firstRun }: { pager?: Pager; n
     <GestureDetector gesture={pagePan}>
     <View ref={wrapRef} style={st.wrap}>
       <GestureDetector gesture={roomGesture}>
-      <View style={[st.room, { width: fullWidth, height: H0 }, !stage && { backgroundColor: ART.roomFloor }]} accessibilityHint={stage ? undefined : '좌우로 끌면 방을 둘러볼 수 있어요'}>
+      <View style={[st.room, { width: fullWidth, height: H0 }, !stage && { backgroundColor: FLOOR[roomId] }]} accessibilityHint={stage ? undefined : '좌우로 끌면 방을 둘러볼 수 있어요'}>
         <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: ROOM.width * sc, height: ROOM.height * sc }, worldStyle]}>
-          <Image source={ROOM.background} style={StyleSheet.absoluteFill} contentFit="cover" loading="eager" />
+          <Image source={art.background} style={StyleSheet.absoluteFill} contentFit="cover" loading="eager" />
           {cab.map((j, i) => {
             const sl = JC.slots[i];
             return (

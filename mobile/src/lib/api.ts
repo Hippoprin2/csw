@@ -31,6 +31,8 @@ export type Profile = {
   first_crop_used: boolean;
   signed_up_at?: string | null; // 가입(정식 연결) 시각
   consent_version?: string | null; // 동의한 약관·처리방침 판
+  room_theme?: string; // 지금 방 (data/roomThemes.ts의 id)
+  room_kept?: string | null; // 구독 중 마지막으로 고른 방. 구독이 끝나도 이 방은 계속 쓸 수 있음
 };
 // 동의 화면에서 보여 준 약관·처리방침 판. docs/legal을 바꿔 다시 동의받아야 할 때 올림 (서버 give_consent가 저장)
 export const CONSENT_VERSION = '2026-11-30';
@@ -71,6 +73,7 @@ const ERR_KO: Record<string, string> = {
   subscription_required: '더 가르치려면 구독이 필요해.',
   word_taken: '그 말은 이미 다른 동작이 쓰고 있어.',
   bad_word: '20자 안으로 짧게 적어줘.',
+  bad_room: '이 방은 지금 고를 수 없어.',
   bad_clip: '이 조합은 지금 만들 수 없어. 다른 걸 골라줘.',
   too_many: '오늘은 충분히 알려줬어. 내일 또 들려줘!',
   signup_required: '계정을 연결하면 계속 기록할 수 있어.',
@@ -194,6 +197,7 @@ export const api = {
   sharedMotions: () => rpc<{ clip_id: string; name: string }[]>('shared_motions'),
   teachMotion: (clipId: string, word: string) => rpc<unknown>('teach_motion', { p_clip: clipId, p_word: word }),
   changeMotion: (id: number, clipId: string, word: string) => rpc<unknown>('change_motion', { p_id: id, p_clip: clipId, p_word: word }),
+  setRoom: (room: string) => rpc<Pick<Profile, 'room_theme' | 'room_kept'>>('set_room', { p_room: room }),
   // 구독 상태 한 번에. 어떤 상품인지(월/연)는 access_state에 없어서 본인 구독 줄을 같이 읽음
   async access(): Promise<Access> {
     const [s, q] = await Promise.all([

@@ -1,5 +1,5 @@
 // 구독 판단과 표시 (MONETIZATION 0·5-2장). 순수 함수만 — 테스트: scripts/test_subscription_logic.mjs
-// 기록은 늘 무료(K0). 구독이 필요한 것은 '두 번째 동작부터'뿐이고, 진짜 기준은 서버(teach_motion). 여기는 화면을 미리 맞게 보여주는 용도.
+// 기록은 늘 무료(K0). 구독이 필요한 것은 '두 번째 동작부터'와 '처음 방이 아닌 방'뿐이고, 진짜 기준은 서버(teach_motion·set_room). 여기는 화면을 미리 맞게 보여주는 용도.
 export type Plan = 'monthly' | 'annual';
 export type Sub = { product_id: string; status: 'active' | 'cancelled' | 'grace'; expires_at: string };
 export type Access = { tester: boolean; sub: Sub | null };
@@ -15,6 +15,9 @@ const future = (iso: string | null | undefined, now: number) => !!iso && new Dat
 export const activeSub = (a: Access | null, now = Date.now()) => (a?.sub && future(a.sub.expires_at, now) ? a.sub : null);
 // 새 동작을 가르칠 수 있나: 첫 하나는 무료(K3), 그다음은 구독. 상태를 못 읽었으면(null) 막지 않음 → 서버가 subscription_required로 알려줌
 export const canTeach = (a: Access | null, taught: number, now = Date.now()) => taught < 1 || !a || a.tester || !!activeSub(a, now);
+// 이 방을 쓸 수 있나: 처음 방은 누구나, 다른 방은 구독. kept = 구독 중 마지막으로 고른 방은 구독이 끝나도 그대로
+export const canUseRoom = (a: Access | null, room: string, kept?: string | null, now = Date.now()) =>
+  room === 'basic' || room === kept || !a || a.tester || !!activeSub(a, now);
 
 // 상품 이름 → 요금제 (csw.monthly / csw.annual). 모르는 상품이면 null
 export const planOf = (productId: string): Plan | null =>
