@@ -74,10 +74,10 @@
 ### 4-2. 담당자가 할 개발·작업 (막힘 표시 ⛔)
 1. **지금 바로 가능**
    - ✅ 앱 표시 이름 Hamalog · 크림 아이콘·스플래시 (2027-01-02, `scripts/gen_icon.py`). bundle id `com.hippoprin.csw`는 그대로(추천안, 대표 최종 확인 남음 — 스토어 등록 뒤에는 못 바꿈)
-   - 심사용 테스트 계정 방법 준비(로그인이 이메일 코드·소셜뿐)
+   - ✅ 심사용 로그인 (2027-01-02) — 계정 만들기는 제출 직전에 `scripts/review_account.py --apply`(대표 OK)
    - 스토어 자료: 스크린샷·설명·키워드 (`docs/legal/app-store.md`에 개인정보 라벨 답안 초안)
    - `npm audit fix`(개발 도구 의존성만 해당, 다음 개발 빌드 때)
-   - 처음 보는 문장으로 자해 감지 재평가 (`scripts/eval_harm.py`, `eval_safety.py`)
+   - ✅ 처음 보는 문장으로 자해 감지 재평가 (2027-01-02, 28/30)
 2. **Apple 계정 쪽이 풀리면** ⛔
    - App Store Connect 구독 상품(월·연) 등록 — introductory offer(무료 체험) **붙이지 말 것**(서버 14일과 겹침)
    - RevenueCat 연동: SDK, 가입 직후 `Purchases.logIn(uid)`, 웹훅 → `subscriptions` 표, 구매 복원 버튼(+ 지원 페이지 FAQ에 '구매 복원')

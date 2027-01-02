@@ -34,5 +34,6 @@
 - 구독 앱 요건: 구독 화면과 앱 설명에 구독 이름·기간·가격, 이용약관(EULA)·처리방침 링크, 구매 복원 버튼
 - 계정 삭제: 앱 안에서 가능(설정 › 계정 삭제) — 충족
 - Apple로 로그인: 다른 소셜 로그인과 함께 제공 — 충족
-- 심사용 로그인 방법: 이메일 코드 방식이라 심사자가 코드를 받을 수 없다. 심사 전용 계정과 고정 코드, 또는 심사 메모에 받는 방법을 준비한다
+- 심사용 로그인 방법 (2027-01-02 구현): 심사 전용 계정 `review@irumhq.com` + 비밀번호. 이메일 로그인 화면에 이 주소를 넣으면 메일 코드 대신 비밀번호 칸이 나온다. 제출 직전에 `python3 scripts/review_account.py --apply`(운영 DB 쓰기 → 대표 OK)로 계정을 만들고, App Store Connect '앱 심사 정보'의 사용자 이름·암호 칸에 주소와 `.env.local`의 `REVIEW_PASSWORD`를 대표가 넣는다
+- 심사 메모 초안(영문): "To sign in: on the first screen tap '이미 계정이 있어요' (I already have an account) → '이메일로 계속하기' (Continue with email) → enter review@irumhq.com → tap '코드 받기' → a password field appears → enter the password above. No email code is needed. You can also try the app without an account by tapping '시작하기' (Start). Subscription: Settings (설정) → '구독 둘러보기'. Account deletion: Settings → '계정 삭제'."
 - 심사 메모에 적을 것: 상담·의료 앱이 아님, 자해 표현을 감지하면 축하하지 않고 조용히 곁에 있는 반응만 함(팝업·상담 번호 안내 없음), 설정 > 도움받을 수 있는 곳에 109 등 공공 상담 번호 목록

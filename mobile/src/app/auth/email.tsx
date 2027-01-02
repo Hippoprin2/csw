@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { sendEmailCode, verifyEmailCode } from '@/lib/auth';
+import { sendEmailCode, verifyEmailCode, type EmailMode } from '@/lib/auth';
 import { useApp } from '@/state/app';
 import { Back, Btn } from '@/ui/kit';
 import { C, H as HT, R } from '@/ui/theme';
@@ -14,11 +14,12 @@ export default function EmailLogin() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
-  const [mode, setMode] = useState<'link' | 'login'>('login'); // link = 익명 계정에 이메일 연결(⑥ 가입), login = 일반 로그인
+  const [mode, setMode] = useState<EmailMode>('login'); // link = 익명 계정에 이메일 연결(⑥ 가입), login = 일반 로그인, review = 스토어 심사용 계정(비밀번호)
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const { anonymous } = useApp(); // 익명(⑥ 가입 시트에서 옴) = 가입, 아니면 로그인 — 문구만 다름 (2026-11-20)
 
+  const review = mode === 'review';
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   async function send() {
@@ -39,7 +40,7 @@ export default function EmailLogin() {
     try {
       await verifyEmailCode(email.trim(), code.trim(), mode);
     } catch {
-      setErr('코드가 맞지 않거나 시간이 지났어. 다시 받아볼래?');
+      setErr(review ? '비밀번호가 맞지 않아.' : '코드가 맞지 않거나 시간이 지났어. 다시 받아볼래?');
     } finally {
       setBusy(false);
     }
@@ -48,7 +49,7 @@ export default function EmailLogin() {
   return (
     <SafeAreaView style={st.wrap}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Back label="뒤로" onPress={() => (sent ? setSent(false) : router.back())} />
+        <Back label="뒤로" onPress={() => { if (!sent) return router.back(); setSent(false); setCode(''); setErr(''); }} />
         <View style={{ flex: 1, justifyContent: 'center', gap: 12 }}>
           {!sent ? (
             <>
@@ -60,6 +61,16 @@ export default function EmailLogin() {
                 onSubmitEditing={() => validEmail && send()} accessibilityLabel="이메일"
               />
               <Btn title="코드 받기" onPress={send} disabled={!validEmail} loading={busy} />
+            </>
+          ) : review ? (
+            <>
+              <Text style={st.h}>App Review</Text>
+              <Text style={st.sub}>심사용 계정이야. 심사 메모에 적힌 비밀번호를 넣어줘.{'\n'}Enter the password from the review notes.</Text>
+              <TextInput
+                style={st.input} value={code} onChangeText={setCode} placeholder="Password" placeholderTextColor={C.placeholder}
+                secureTextEntry autoCapitalize="none" autoCorrect={false} accessibilityLabel="비밀번호" onSubmitEditing={() => code && verify()}
+              />
+              <Btn title="로그인 · Sign in" onPress={verify} disabled={!code} loading={busy} />
             </>
           ) : (
             <>

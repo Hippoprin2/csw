@@ -33,7 +33,7 @@ import { SpaceChips, SpaceSwitch, type SpaceNav } from '@/ui/SpaceChrome';
 import { ART, C, H, R, TAB_SPACE } from '@/ui/theme';
 import { useWinSheet } from '@/ui/WinSheet';
 
-const DAILY_REWARD_CAP = 10;
+const DAILY_REWARD_CAP = 5; // 서버 record_win과 같은 값 (하루 5개 기록까지 씨앗)
 const NOTIF_ASKED_KEY = 'csw.notifAsked';
 // 렌더 중 Date.now() 린트(react-hooks/purity) 피하려고 모듈 함수로 (DEV '린트 주의')
 const isPast = (iso?: string | null) => !!iso && new Date(iso).getTime() <= Date.now();

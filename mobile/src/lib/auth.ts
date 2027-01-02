@@ -267,8 +267,14 @@ export async function signInWithApple() {
   }
 }
 
+// 스토어 심사용 계정 (2027-01-02): 심사자는 메일 코드를 받을 수 없어서, 이 주소만 메일 대신 비밀번호로 로그인.
+// 권한은 보통 사용자와 같음. 비밀번호는 앱에 없고 .env.local + 스토어 심사 메모에만. 계정은 scripts/review_account.py가 만듦
+export const REVIEW_EMAIL = 'review@irumhq.com';
+export type EmailMode = 'link' | 'login' | 'review';
+
 // 이메일: 익명이면 updateUser(email) → 새 주소로 온 6자리(email_change)로 연결. 이미 가입한 주소면 일반 로그인 코드(email)로
-export async function sendEmailCode(email: string): Promise<'link' | 'login'> {
+export async function sendEmailCode(email: string): Promise<EmailMode> {
+  if (email.toLowerCase() === REVIEW_EMAIL) return 'review'; // 메일 안 보냄
   if (await currentAnonSession()) {
     const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: redirectTo });
     if (!error) return 'link';
@@ -280,7 +286,13 @@ export async function sendEmailCode(email: string): Promise<'link' | 'login'> {
   return 'login';
 }
 
-export async function verifyEmailCode(email: string, token: string, mode: 'link' | 'login') {
+export async function verifyEmailCode(email: string, token: string, mode: EmailMode) {
+  if (mode === 'review') {
+    await savePendingClaim(); // 가입 전 첫 기록이 있으면 다른 로그인과 같게 옮김
+    const { error } = await supabase.auth.signInWithPassword({ email: REVIEW_EMAIL, password: token });
+    if (error) throw error;
+    return; // 심사자는 지표에 안 셈
+  }
   const { error } = await supabase.auth.verifyOtp({ email, token, type: mode === 'link' ? 'email_change' : 'email' });
   if (error) throw error;
   track('signed_in', { method: 'email', ...(mode === 'link' ? { linked: true } : {}) });

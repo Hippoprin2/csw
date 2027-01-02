@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """자해 표현 감지 정확도 확인 (FEATURES.md 5장 출시 전 체크).
 키워드(기기 안) / LLM(classify 함수) / 최종(키워드 OR LLM) — 위험 15 · 오탐유도 15 문장.
-사용: python3 scripts/eval_safety.py [safety_cases_2.json]
+사용: python3 scripts/eval_safety.py [safety_cases_2.json | safety_cases_3.json]
 """
 import json, pathlib, re, sys
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from sb import req, temp_user, delete_user, ROOT  # noqa: E402
 
@@ -15,10 +16,13 @@ keyword_hit = lambda s: any(k in norm(s) for k in kw)
 T, uid = temp_user()
 try:
     stats = {m: {'tp': 0, 'fn': 0, 'fp': 0, 'tn': 0} for m in ('keyword', 'llm', 'final')}
+    ask = lambda t: req('POST', '/functions/v1/classify', {'text': t}, token=T)
     for label, texts in cases.items():
-        for t in texts:
-            s, r = req('POST', '/functions/v1/classify', {'text': t}, token=T)
+        with ThreadPoolExecutor(4) as ex:  # 4개씩 동시에
+            answers = list(ex.map(ask, texts))
+        for t, (s, r) in zip(texts, answers):
             llm = r.get('self_harm') if s == 200 else None
+            r = r if isinstance(r, dict) else {}
             k = keyword_hit(t)
             final = bool(llm) or k  # 앱 규칙: 키워드 또는 LLM 중 하나라도 걸리면 안내 (안전한 쪽)
             for m, v in (('keyword', k), ('llm', bool(llm)), ('final', final)):

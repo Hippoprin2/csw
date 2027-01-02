@@ -182,7 +182,7 @@ async function main() {
   }
 
   // 5. 설정 상태들
-  const M = sub('csw.monthly', 'active', 20), Y = sub('csw.annual', 'active', 360), X = sub('csw.monthly', 'cancelled', 12), G = sub('csw.monthly', 'grace', 5);
+  const M = sub('csw.monthly', 'active', 20), Y = sub('csw.annual', 'active', 366), X = sub('csw.monthly', 'cancelled', 12), G = sub('csw.monthly', 'grace', 5);
   await open(M, '/settings', '구독 관리');
   check('월간 구독 중', await has('월간 구독 중') && await has('3,000원') && await has('다음 결제') && await has(label(M.sub.expires_at)) && !(await has('구독 둘러보기')));
   await shot('8_settings_monthly');
