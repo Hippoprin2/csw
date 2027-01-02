@@ -7,7 +7,7 @@ from sb import req, SERVICE, delete_user  # noqa: E402
 
 if len(sys.argv) > 2 and sys.argv[1] == '--delete':
     delete_user(sys.argv[2]); print('deleted'); sys.exit()
-email = f'csw-test-{int(time.time()*1000)}@example.com'
+email = f'csw-test-{int(time.time()*1000)}-web@example.com'
 req('POST', '/auth/v1/admin/users', {'email': email, 'email_confirm': True}, token=SERVICE, key=SERVICE)
 _, link = req('POST', '/auth/v1/admin/generate_link', {'type': 'magiclink', 'email': email}, token=SERVICE, key=SERVICE)
 otp = link.get('email_otp') or link.get('properties', {}).get('email_otp')

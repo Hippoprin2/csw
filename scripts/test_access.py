@@ -62,10 +62,20 @@ try:
     s, r = rpc(T, 'plant', {'p_slot': 1, 'p_crop': 'sweet_potato'}); check('구독 없음: 심기는 됨', s == 200, (s, r))
     s, r = req('GET', f'/rest/v1/subscriptions?select=*', token=T); check('구독 이력: 본인 것만 읽기(아직 없음)', s == 200 and r == [], (s, r))
 
+    # 방 바꾸기 (MONETIZATION 5-3): 처음 방은 누구나, 다른 방은 구독
+    room = lambda r, t=T: rpc(t, 'set_room', {'p_room': r})
+    s, r = room('basic'); check('구독 없음: 처음 방은 됨', s == 200 and r.get('room_theme') == 'basic', (s, r))
+    s, r = room('sea'); check('구독 없음: 바닷가 방은 subscription_required', s >= 400 and 'subscription_required' in str(r), (s, r))
+    s, r = room('없는방'); check('없는 방은 bad_room', s >= 400 and 'bad_room' in str(r), (s, r))
+    req('PATCH', f'/rest/v1/profiles?id=eq.{U}', {'room_theme': 'sea', 'room_kept': 'sea'}, token=T)
+    pr = svc('GET', f'/rest/v1/profiles?id=eq.{U}&select=room_theme,room_kept')[1][0]
+    check('방 칸 앱에서 직접 수정 불가', pr == {'room_theme': 'basic', 'room_kept': None}, pr)
+
     # 구독 → 더 가르침
     sub(U, now() - timedelta(days=1), now() + timedelta(days=29), tx='1')
     s, r = teach('기타', 'guitar_sit'); check('구독 중: 더 가르침', s == 200, (s, r))
     st = rpc(T, 'access_state')[1]; check('구독 중: access_state에 만료일·상태', st.get('access') and st.get('sub_status') == 'active' and st.get('sub_expires_at'), st)
+    s, r = room('sea'); check('구독 중: 바닷가 방', s == 200 and r.get('room_theme') == 'sea', (s, r))
     s, r = svc('PATCH', f'/rest/v1/subscriptions?user_id=eq.{U}', {'status': 'cancelled'})
     s, r = teach('노래', 'mic_sway'); check('해지(자동 갱신 끔)해도 기간 끝까지 가르침', s == 200, (s, r))
     s, r = req('POST', '/rest/v1/subscriptions', {'user_id': U, 'store': 'test', 'product_id': 'x', 'original_transaction_id': 'x', 'transaction_id': 'x',
@@ -79,6 +89,8 @@ try:
     s, r = teach('우산', 'umbrella_walk'); check('구독 만료: 새 동작 거절', s >= 400 and 'subscription_required' in str(r), (s, r))
     s, r = win(T, '만료 뒤'); check('구독 만료: 기록 됨', s == 200, (s, r))
     s, r = req('GET', '/rest/v1/user_motions?select=word', token=T); check('구독 만료: 가르친 동작 그대로', s == 200 and len(r) == 3, (s, r))
+    pr = req('GET', f'/rest/v1/profiles?id=eq.{U}&select=room_theme', token=T)[1]; check('구독 만료: 쓰던 방 그대로', pr and pr[0]['room_theme'] == 'sea', pr)
+    room('basic'); s, r = room('sea'); check('구독 만료: 처음 방에 갔다가 쓰던 방으로 돌아옴', s == 200 and r.get('room_theme') == 'sea', (s, r))
     sub(U, now() - timedelta(minutes=1), now() + timedelta(days=16), status='grace', tx='2')
     s, r = teach('우산', 'umbrella_walk'); check('결제 유예: 가르침', s == 200, (s, r))
     svc('PATCH', f'/rest/v1/subscriptions?transaction_id=eq.tx-{U[:8]}-2', {'status': 'refunded'})

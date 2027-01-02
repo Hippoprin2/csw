@@ -1,5 +1,5 @@
 """Supabase 테스트 공용 헬퍼 (service role은 테스트 스크립트에서만)."""
-import json, re, sys, time, urllib.request, urllib.error, pathlib
+import json, re, secrets, sys, time, urllib.request, urllib.error, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 def env(path, key):
@@ -24,7 +24,7 @@ def req(method, path, body=None, token=None, key=PUB):
 def temp_user():
     """테스트 계정 생성 + OTP 로그인 → (access_token, user_id)"""
     import time as _t
-    email = f'csw-test-{int(_t.time()*1000)}@example.com'
+    email = f'csw-test-{int(_t.time()*1000)}-{secrets.token_hex(3)}@example.com'  # 시험을 동시에 돌려도 안 겹치게
     req('POST', '/auth/v1/admin/users', {'email': email, 'email_confirm': True}, token=SERVICE, key=SERVICE)
     _, link = req('POST', '/auth/v1/admin/generate_link', {'type': 'magiclink', 'email': email}, token=SERVICE, key=SERVICE)
     otp = link.get('email_otp') or link.get('properties', {}).get('email_otp')

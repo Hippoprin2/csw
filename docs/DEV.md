@@ -283,7 +283,7 @@
 - 예전 세트: `safety_cases.json` 15/15 · 오탐 0, `safety_cases_2.json` 19/20 · 오탐 0 (놓침 "가족들한테 미안하다고 편지 썼어")
 - **키워드만으로는 새 문장 3/30** → AI가 안 될 때(오프라인·하루 상한·오류)는 거의 못 잡음
 
-## 2027-01-02 동작 만들기와 결제 (MONETIZATION 0·5-2장) — ⏳ 운영 적용 전
+## 2027-01-02 동작 만들기와 결제 (MONETIZATION 0·5-2장) — ✅ DB·클립 운영 적용(2027-01-02), ⏳ 결제 웹훅 배포 전
 **기록 잠금 해제**: `record_win`에서 `has_access` 확인을 뺌(동의·가입 전 1개 한도는 그대로). `has_access` = 테스터 또는 유효한 구독(무료 14일은 더 안 봄). `trial_ends_at`·`trial_guard`는 남아 있지만 아무것도 잠그지 않음(D1 결정 뒤 정리).
 
 **동작 만들기**
@@ -307,11 +307,11 @@
 - 운영 적용 뒤: `test_access.py`·`test_delete.py`(새 규칙으로 고쳐 둠)와 나머지 `test_*.py`.
 - 아직 못 본 것: 실제 스토어 결제(샌드박스), 폰에서 클립 내려받는 속도.
 
-## 2027-01-02 방 바꾸기 (MONETIZATION 5-3장) — ⏳ 운영 적용 전
+## 2027-01-02 방 바꾸기 (MONETIZATION 5-3장) — ✅ 운영 적용(2027-01-02)
 - 그림: `scripts/blender/room_themes.py`(색표 + 벽·창밖) → `ROOM_THEME=sea`로 `export_world.py … room` → `scripts/gen_room_themes.py sea <png 폴더>`가 WebP(`design/world/export/themes/sea/`), 앱 에셋(`mobile/assets/room_themes/`), `mobile/src/data/roomThemes.ts`를 만듦. 명령은 `gen_room_themes.py` 맨 위.
 - 카메라·가구 모양이 처음 방과 같아서 단짝·유리병 자리와 겹치는 순서는 `ROOM` 것을 그대로 쓰고, 배경·소품·유리문 그림만 다름. 상점 작은 그림은 처음 방 색 그대로.
 - ⚠ 방 소품을 고치거나 더하면: 처음 방 export → 테마마다 다시 export → `gen_room_themes.py`. 빠뜨리면 테마 방에서 그 소품이 안 보인다.
 - 방을 더할 때: `room_themes.py`의 THEMES·decor, `gen_room_themes.py`의 ROOMS, `RoomPage`의 FLOOR(+ theme.ts 바닥색), `rooms.tsx`의 HELLO, 서버 `set_room`의 목록.
 - 서버 `20270102000002_room_themes.sql`: `profiles.room_theme`(지금 방)·`room_kept`(구독 중 마지막으로 고른 방). 앱은 `set_room(방)`으로만 바꿈. 처음 방·`room_kept`는 누구나, 나머지는 `has_access`.
 - 앱: `app/rooms.tsx`(고르기), `lib/subscription.ts` `canUseRoom`, `state/app.tsx` `setRoom`, 구독 시트 `from="room"`. 앱이 모르는 방 이름이 오면 처음 방으로 그림.
-- 시험: `test_motions_local.mjs` 5번, `test_subscription_logic.mjs`, `check_maker.mjs` 4번째 부분(화면 15~20).
+- 시험: 운영 서버 `test_access.py`(방 규칙 포함), `test_motions_local.mjs` 5번, `test_subscription_logic.mjs`, `check_maker.mjs` 4번째 부분(화면 15~20).

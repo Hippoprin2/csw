@@ -71,6 +71,7 @@ try:
     check('구독 중 계정 남음', exists(D))
     check('안내 뒤 다시 접속한 계정 남음', exists(E))
 finally:
+    if 'D' in globals(): svc('DELETE', f'/rest/v1/subscriptions?original_transaction_id=eq.orig-{D[:8]}')  # 계정을 지워도 구독 줄은 남으므로 따로
     for u in made:
         try: delete_user(u)
         except Exception: pass
