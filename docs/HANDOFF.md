@@ -73,8 +73,7 @@
 
 ### 4-2. 담당자가 할 개발·작업 (막힘 표시 ⛔)
 1. **지금 바로 가능**
-   - 앱 표시 이름 `app.json` name `CSW` → `Hamalog` (bundle id `com.hippoprin.csw`는 유지할지 대표 확인)
-   - 아이콘·스플래시 최종본 (지금 Expo 기본 아이콘, 시안은 `design/icon/`)
+   - ✅ 앱 표시 이름 Hamalog · 크림 아이콘·스플래시 (2027-01-02, `scripts/gen_icon.py`). bundle id `com.hippoprin.csw`는 그대로(추천안, 대표 최종 확인 남음 — 스토어 등록 뒤에는 못 바꿈)
    - 심사용 테스트 계정 방법 준비(로그인이 이메일 코드·소셜뿐)
    - 스토어 자료: 스크린샷·설명·키워드 (`docs/legal/app-store.md`에 개인정보 라벨 답안 초안)
    - `npm audit fix`(개발 도구 의존성만 해당, 다음 개발 빌드 때)
