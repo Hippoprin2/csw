@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ROOMS } from '@/data/roomThemes';
 import { track } from '@/lib/analytics';
@@ -15,17 +15,13 @@ import { Btn } from './kit';
 import { Sheet, st as sheetSt } from './Sheet';
 import { C, R } from './theme';
 
-const CANCEL_PATH = Platform.OS === 'android'
-  ? 'Google Play 프로필 › 결제 및 정기 결제 › 정기 결제'
-  : 'iPhone 설정 › Apple 계정 › 구독';
-
 // 구독 시트 (MONETIZATION 5-2·5-3장, 시안 design/monetization/maker/sheet3). 기록은 늘 무료, 구독 = 동작을 더 가르치기 + 방 바꾸기
 // 여는 곳은 셋뿐: 동작 만들기에서 둘째 동작을 '알려주기' 할 때, 방 바꾸기에서 처음 방이 아닌 방을 누를 때, 설정 › 구독 둘러보기
 // 구독 권한은 서버가 결제 알림(웹훅)을 받아야 생김 → 산 뒤 잠깐 기다리며 확인
 const WAIT_TRIES = 12, WAIT_MS = 2000;
 const NOTES: Partial<Record<BuyResult, string>> = {
-  unavailable: '결제는 아직 준비 중이야.\n지금은 구독도 복원도 되지 않고, 돈도 나가지 않아.',
-  none: '복원할 구독을 찾지 못했어.\n구독한 Apple·Google 계정으로 로그인돼 있는지 봐 줘.',
+  unavailable: '결제는 아직 준비 중이야.\n지금은 구독할 수 없고, 돈도 나가지 않아.',
+  none: '불러올 구독을 찾지 못했어.\n구독한 Apple·Google 계정으로 로그인돼 있는지 봐 줘.',
   pending: '결제 승인을 기다리는 중이야.\n승인되면 바로 쓸 수 있어.',
   error: '결제가 끝나지 않았어. 잠시 뒤에 다시 해볼래?',
 };
@@ -92,7 +88,7 @@ export function SubscribeSheet({ visible, onClose, from, taught = [], next, room
   return (
     <Sheet visible={visible && !away} onClose={onClose}>
       <Text style={sheetSt.title}>{TITLE[from](room)}</Text>
-      <Text style={[sheetSt.body, { marginBottom: 12 }]}>{from === 'settings' ? '첫 동작은 무료야. ' : ''}구독하면 동작을 계속 더 만들고, {ROOM_NAMES}도 쓸 수 있어.</Text>
+      <Text style={[sheetSt.body, { marginBottom: 12 }]}>{from === 'room' ? '구독하면 동작도 계속 더 만들 수 있어.' : `${from === 'settings' ? '첫 동작은 무료야. ' : ''}구독하면 동작을 계속 더 만들고, ${ROOM_NAMES}도 쓸 수 있어.`}</Text>
       <View style={st.box}>
         {one ? <Text style={st.boxOne}>{eunNeun(one.word)} 구독하지 않아도 그대로 네 거야</Text> : from === 'room' ? (
           <Text style={st.boxOne}>구독이 끝나도 쓰던 방은 그대로야</Text>
@@ -120,13 +116,13 @@ export function SubscribeSheet({ visible, onClose, from, taught = [], next, room
 
       <Btn title={`${plan === 'monthly' ? '월' : '연'} ${euro(P.price)} 구독하기`} onPress={() => run('buy')} loading={busy === 'buy'} disabled={busy === 'restore'} />
       {note ? <Text style={st.note} accessibilityLiveRegion="polite">{note}</Text> : null}
+      {/* 자세한 환불 조건·해지 경로는 약관 7·8조. 환불 제한 한 줄은 지우지 말 것: 결제 전에 표시해야 제한할 수 있고 약관 8조 2항이 약속함 */}
       <Text style={st.fine}>
-        {P.every} 같은 날 자동 갱신 · 해지는 {CANCEL_PATH}{'\n'}
-        결제 후 7일 안에 새 동작이나 방을 쓰지 않았다면 환불받을 수 있어요{'\n'}
-        쓴 뒤에는 남은 기간이 환불되지 않아요 (법령에 따른 경우는 제외)
+        {P.every} 자동 갱신 · 언제든 해지할 수 있어요{'\n'}
+        새 동작이나 방을 쓴 뒤에는 환불이 제한돼요
       </Text>
       <View style={st.links}>
-        <Pressable onPress={() => run('restore')} disabled={!!busy} hitSlop={8} accessibilityRole="button"><Text style={st.link}>{busy === 'restore' ? '찾는 중…' : '구매 복원'}</Text></Pressable>
+        <Pressable onPress={() => run('restore')} disabled={!!busy} hitSlop={8} accessibilityRole="button"><Text style={st.link}>{busy === 'restore' ? '찾는 중…' : '이전 구독 불러오기'}</Text></Pressable>
         <Text style={st.sep}>·</Text>
         <Pressable onPress={() => legal('terms')} hitSlop={8} accessibilityRole="link"><Text style={st.link}>이용약관</Text></Pressable>
         <Text style={st.sep}>·</Text>

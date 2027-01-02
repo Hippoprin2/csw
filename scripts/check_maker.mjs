@@ -249,15 +249,15 @@ async function main() {
   check('아직 없는 것을 약속하지 않음', !(await has('방 바꾸기')) && !(await has('한 달 책')));
   await shot('7_sheet_second');
   await tap('연간 24,000원, 1년 · 월 2,000원꼴');
-  check('연간 고르면 버튼·갱신 문구가 바뀜', await has('연 24,000원으로 구독하기') && await has('매년 같은 날 자동 갱신'));
+  check('연간 고르면 버튼·갱신 문구가 바뀜', await has('연 24,000원으로 구독하기') && await has('매년 자동 갱신'));
   await tap('이용약관'); await sleep(900);
-  check('약관이 열리고 시트가 가리지 않음', !(await has('구매 복원')) && (await ev('location.pathname')) === '/legal/terms', await ev('location.pathname'));
+  check('약관이 열리고 시트가 가리지 않음', !(await has('이전 구독 불러오기')) && (await ev('location.pathname')) === '/legal/terms', await ev('location.pathname'));
   await tap('닫기'); await sleep(900);
   check('돌아오면 고르던 그대로', await has('연 24,000원으로 구독하기'));
   await tap('연 24,000원으로 구독하기');
   check('결제 연결 전: 준비 중 안내', await has('결제는 아직 준비 중이야'));
   await shot('8_not_ready');
-  for (const [v, t] of [['none', '복원할 구독을 찾지 못했어'], ['error', '결제가 끝나지 않았어']]) { await fakeBuy({ restore: v }); await tap('구매 복원'); check(`복원 결과 ${v}`, await has(t)); }
+  for (const [v, t] of [['none', '불러올 구독을 찾지 못했어'], ['error', '결제가 끝나지 않았어']]) { await fakeBuy({ restore: v }); await tap('이전 구독 불러오기'); check(`복원 결과 ${v}`, await has(t)); }
   await fakeBuy({ buy: 'cancelled' }); await tap('연 24,000원으로 구독하기');
   check('결제창을 닫으면 아무 말 없이 그대로', await has(NEED) && !(await has('결제가 끝나지 않았어')));
   await tap('구독 없이 등산을 테니스로 바꾸기');
