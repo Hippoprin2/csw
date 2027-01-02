@@ -25,7 +25,6 @@ def win(T, text='물 한 잔', d=None):
     b = {'p_text': text, 'p_category': 'eat', 'p_source': 'user'}
     if d: b['p_win_date'] = d
     return rpc(T, 'record_win', b)
-def set_trial(uid, t): svc('PATCH', f'/rest/v1/profiles?id=eq.{uid}', {'trial_ends_at': iso(t)})
 def sub(uid, start, end, status='active', tx='1'):
     s, r = svc('POST', '/rest/v1/subscriptions', {'user_id': uid, 'store': 'test', 'product_id': 'csw.monthly',
         'original_transaction_id': f'orig-{uid[:8]}', 'transaction_id': f'tx-{uid[:8]}-{tx}',
@@ -44,8 +43,7 @@ try:
     s, r = win(T); check('구독 없음: 기록 됨 (기록은 무료, K0)', s == 200, (s, r))
     w1 = r['win']['id']
 
-    # 예전 무료 14일이 지난 계정도 기록은 그대로 됨. 첫 동작은 무료, 둘째부터 구독 (K3)
-    set_trial(U, now() - timedelta(days=30))
+    # 첫 동작은 무료, 둘째부터 구독 (K3)
     yday = (datetime.now(KST).date() - timedelta(days=1)).isoformat()
     s, r = win(T, d=yday); check('구독 없음: 어제 기록도 됨', s == 200, (s, r))
     teach = lambda w, c='hike_walk', t=T: rpc(t, 'teach_motion', {'p_clip': c, 'p_word': w})
@@ -75,7 +73,10 @@ try:
     sub(U, now() - timedelta(days=1), now() + timedelta(days=29), tx='1')
     s, r = teach('기타', 'guitar_sit'); check('구독 중: 더 가르침', s == 200, (s, r))
     st = rpc(T, 'access_state')[1]; check('구독 중: access_state에 만료일·상태', st.get('access') and st.get('sub_status') == 'active' and st.get('sub_expires_at'), st)
+    used = lambda: svc('GET', f'/rest/v1/profiles?id=eq.{U}&select=room_used_at')[1][0]['room_used_at']
+    check('방 고른 시각: 아직 없음', used() is None, used())
     s, r = room('sea'); check('구독 중: 바닷가 방', s == 200 and r.get('room_theme') == 'sea', (s, r))
+    used1 = used(); check('방 고른 시각 남음 (환불 확인용)', used1 is not None, used1)
     s, r = svc('PATCH', f'/rest/v1/subscriptions?user_id=eq.{U}', {'status': 'cancelled'})
     s, r = teach('노래', 'mic_sway'); check('해지(자동 갱신 끔)해도 기간 끝까지 가르침', s == 200, (s, r))
     s, r = req('POST', '/rest/v1/subscriptions', {'user_id': U, 'store': 'test', 'product_id': 'x', 'original_transaction_id': 'x', 'transaction_id': 'x',
@@ -91,6 +92,7 @@ try:
     s, r = req('GET', '/rest/v1/user_motions?select=word', token=T); check('구독 만료: 가르친 동작 그대로', s == 200 and len(r) == 3, (s, r))
     pr = req('GET', f'/rest/v1/profiles?id=eq.{U}&select=room_theme', token=T)[1]; check('구독 만료: 쓰던 방 그대로', pr and pr[0]['room_theme'] == 'sea', pr)
     room('basic'); s, r = room('sea'); check('구독 만료: 처음 방에 갔다가 쓰던 방으로 돌아옴', s == 200 and r.get('room_theme') == 'sea', (s, r))
+    check('돌아온 것은 고른 시각이 안 바뀜', used() == used1, (used1, used()))
     sub(U, now() - timedelta(minutes=1), now() + timedelta(days=16), status='grace', tx='2')
     s, r = teach('우산', 'umbrella_walk'); check('결제 유예: 가르침', s == 200, (s, r))
     svc('PATCH', f'/rest/v1/subscriptions?transaction_id=eq.tx-{U[:8]}-2', {'status': 'refunded'})
@@ -111,7 +113,6 @@ try:
     svc('DELETE', f'/rest/v1/testers?user_id=eq.{U2}')
 
     # 구독 없는 계정으로 익명 기록 옮기기: 기록과 씨앗을 같이 옮김 (기록이 무료라 B5 제한이 없어짐)
-    set_trial(U2, now() - timedelta(days=1))
     rpc(T2, 'give_consent', {'p_version': '2026-11-18', 'p_onboard': True})  # 이미 쓰던 계정 (새 계정 선물 대상 아님)
     bal_before = rpc(T2, 'seed_balance')[1]
     TA, A = anon()

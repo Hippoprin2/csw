@@ -241,6 +241,7 @@
 - APK 서명 SHA1은 JDK 없이 `python`으로 APK Signing Block에서 뽑음(이 맥엔 Java 런타임 없음)
 
 ## 계정 삭제·재가입 (2026-11-30, 대표 결정 D1·D2·D3)
+> **2027-01-02 D1 A로 바뀜** (`20270102000003`, ⏳ 운영 적용 전): `trial_guard` 표·함수·트리거·cron·Vault 키와 `profiles.trial_ends_at`을 없앰. 다시 가입하면 그냥 새 계정이고 첫 동작도 무료. 배포 순서 = `delete-account` 함수 먼저 → DB. 아래에서 a)·재가입·1년 정리·비밀키 줄은 예전 방식, 카카오·Apple·네이버 연결 끊기는 그대로. `.env.local TRIAL_GUARD_KEY`는 적용 뒤 필요 없음, `set_trial_guard_key.py`는 막아 둠. `test_delete.py`는 새 규칙.
 - 흐름: 앱 `api.deleteAccount` → Edge Function `delete-account`(사용자 JWT → service role): a) `trial_guard_record(uid)` = 정식 가입(signed_up_at, 익명 아님) 계정의 로그인 방식마다 `HMAC-SHA256(Vault trial_guard_key, provider || ':' || 식별값)` upsert (식별값 = identities.provider_id, email = 소문자 이메일) b) 카카오 연결 → `POST kapi.kakao.com/v1/user/unlink` (KakaoAK Admin 키, target_id_type=user_id) c) Apple 연결 → `apple_tokens`의 refresh token으로 `appleid.apple.com/auth/revoke` (client_secret = ES256 JWT, .p8) d) b·c 실패·키 없음은 로그만 e) `auth/v1/admin/users/{id}` DELETE (기존 cascade·on_auth_user_deleting 그대로, 결제 기록은 set null 5년). 응답 예 `{deleted:true, guard:1, kakao:200, apple:200}`
 - Apple refresh token: 네이티브 Apple 로그인 직후 `lib/auth.ts saveAppleCode` → Edge Function `apple-token`이 authorization code(5분·1회용)를 `auth/token`으로 교환 → `apple_tokens`(RLS 정책 없음, 서버만). client_id = 번들 `com.hippoprin.csw`(Expo Go `host.exp.Exponent`로 받은 code는 교환 실패 — 정상). 공용 코드 `supabase/functions/_shared/apple.ts`·`common.ts`
 - 네이버(2026-12-01): 네이버 로그인·연결 직후 `lib/auth.ts saveNaverToken`이 `exchangeCodeForSession` 결과의 `provider_refresh_token`을 함수 `naver-token`으로 보냄(시작한 로그인이 네이버일 때만, store `csw.naverPending`) → 서버가 네이버 갱신(`grant_type=refresh_token`)으로 확인 후 `naver_tokens`(서버 전용, 1년 유효) 보관. 삭제 때 delete-account c2: refresh → access → `nid.naver.com/oauth2.0/token?grant_type=delete&service_provider=NAVER`, 성공 = result 'success'(out.naver=200). 공용 `_shared/naver.ts`. 이미 가입한 네이버 사용자는 다시 로그인해야 토큰이 생김(없으면 'no_token')
@@ -284,7 +285,9 @@
 - **키워드만으로는 새 문장 3/30** → AI가 안 될 때(오프라인·하루 상한·오류)는 거의 못 잡음
 
 ## 2027-01-02 동작 만들기와 결제 (MONETIZATION 0·5-2장) — ✅ DB·클립 운영 적용(2027-01-02), ⏳ 결제 웹훅 배포 전
-**기록 잠금 해제**: `record_win`에서 `has_access` 확인을 뺌(동의·가입 전 1개 한도는 그대로). `has_access` = 테스터 또는 유효한 구독(무료 14일은 더 안 봄). `trial_ends_at`·`trial_guard`는 남아 있지만 아무것도 잠그지 않음(D1 결정 뒤 정리).
+**기록 잠금 해제**: `record_win`에서 `has_access` 확인을 뺌(동의·가입 전 1개 한도는 그대로). `has_access` = 테스터 또는 유효한 구독(무료 14일은 더 안 봄). `trial_ends_at`·`trial_guard`는 `20270102000003`에서 없앰(⏳ 운영 적용 전).
+
+**환불 확인** (약관 8조, R4 A): 결제 뒤 `user_motions.created_at` 또는 `profiles.room_used_at`(구독용 방을 새로 고른 시각, `set_room`이 씀, 쓰던 방으로 돌아온 것은 안 셈)이 있으면 구독 기능을 쓴 것.
 
 **동작 만들기**
 - 클립: `scripts/blender/maker_clips.py`(시안의 반복 동작에 들어가기·나가기 10프레임씩, 소품은 그 사이에 나타남) → `~/.venvs/csw/bin/python scripts/export_maker_clips.py <작업폴더>` → `design/character/export/maker/v1/`(36개, 각 3.5초·약 0.7MB + 카드 그림) → `scripts/upload_maker_clips.py --apply`로 공개 저장소 `motions`. 앱에는 안 들어감(고른 것만 내려받아 기기에 저장).

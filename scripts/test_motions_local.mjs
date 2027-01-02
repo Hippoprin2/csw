@@ -24,7 +24,7 @@ await db.exec(`
   create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
   create function auth.role() returns text language sql stable as $$ select auth.jwt() ->> 'role' $$;
-  create table vault.decrypted_secrets (name text, decrypted_secret text); insert into vault.decrypted_secrets values ('trial_guard_key', 'local');
+  create table vault.secrets (name text, decrypted_secret text); insert into vault.secrets values ('trial_guard_key', 'local'), ('other', 'x'); create view vault.decrypted_secrets as select * from vault.secrets;
   create table cron.job (jobname text);
   create function cron.schedule(text, text, text) returns bigint language sql as $$ insert into cron.job values ($1); select 1::bigint $$;
   create function cron.unschedule(text) returns boolean language sql as $$ delete from cron.job where jobname = $1; select true $$;
@@ -35,7 +35,7 @@ const files = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.end
 for (const f of files) {
   try { await db.exec(sqlOf(f)); } catch (e) { console.error('migration 실패', f, e.message); process.exit(1); }
 }
-for (const f of files.slice(-2)) await db.exec(sqlOf(f)); // 두 번 적용해도 되는지
+for (const f of files.slice(-3)) await db.exec(sqlOf(f)); // 두 번 적용해도 되는지
 console.log(`migration ${files.length}개 적용`);
 
 let bad = 0, count = 0;
@@ -63,7 +63,6 @@ const access = async (u) => (await as(u, `select access_state() a`)).rows[0].a;
 
 // 1. 기록은 무료
 const A = await member();
-await q(`update profiles set trial_ends_at = now() - interval '30 days' where id = $1`, [A]);
 check('무료 14일이 지나고 구독이 없어도 기록됨', !(await win(A)).err);
 check('구독 권한은 없음', (await access(A)).access === false);
 const N = await user(true);
@@ -147,10 +146,12 @@ check('클립 저장소 = 공개 읽기, webp만', JSON.stringify(await q(`selec
 // 5. 방 바꾸기
 const room = (u, r, anon = false) => as(u, `select set_room($1) r`, [r], anon);
 const now2 = async (u) => (await as(u, `select room_theme, room_kept from profiles`)).rows[0];
+const usedAt = async (u) => (await q(`select room_used_at t from profiles where id = $1`, [u]))[0].t;
 const R = await member();
 check('처음에는 처음 방', JSON.stringify(await now2(R)) === JSON.stringify({ room_theme: 'basic', room_kept: null }));
 check('구독 없이 바닷가 방 안 됨', (await room(R, 'sea')).err?.includes('subscription_required') && (await now2(R)).room_theme === 'basic');
 check('처음 방은 누구나', !(await room(R, 'basic')).err);
+check('처음 방·거절된 방은 구독 기능 쓴 시각이 안 남음', (await usedAt(R)) === null);
 check('없는 방·빈 값 거절', (await room(R, 'forest')).err?.includes('bad_room') && (await room(R, null)).err?.includes('bad_room'));
 check('프로필을 직접 고쳐서 바꿀 수 없음', !!(await as(R, `update profiles set room_theme = 'sea'`)).err && !!(await as(R, `update profiles set room_kept = 'sea'`)).err);
 const N3 = await user(true); await as(N3, `select give_consent('2027-01-02')`, [], true);
@@ -158,10 +159,32 @@ check('가입 전에는 못 바꿈', (await room(N3, 'basic', true)).err?.includ
 await apply(ev('INITIAL_PURCHASE', R, { transaction_id: 'r1', original_transaction_id: 'r1' }));
 const s1 = await room(R, 'sea');
 check('구독 중에는 바꿈', JSON.stringify(s1.rows?.[0].r) === JSON.stringify({ room_kept: 'sea', room_theme: 'sea' }), s1);
+const t1 = await usedAt(R);
+check('구독용 방을 고르면 시각이 남음 (환불 확인용)', !!t1);
+check('그 시각은 앱에서 못 고침', !!(await as(R, `update profiles set room_used_at = null`)).err);
 await apply(ev('EXPIRATION', R, { transaction_id: 'r1', original_transaction_id: 'r1', expiration_at_ms: now - 1000 }));
 check('구독이 끝나도 쓰던 방 그대로', (await access(R)).access === false && (await now2(R)).room_theme === 'sea');
 check('처음 방으로 갔다가 쓰던 방으로 돌아올 수 있음', !(await room(R, 'basic')).err && !(await room(R, 'sea')).err && (await now2(R)).room_theme === 'sea');
+check('쓰던 방으로 돌아온 것은 시각이 안 바뀜', String(await usedAt(R)) === String(t1));
 check('다른 사람 방은 그대로', (await now2(E)).room_theme === 'basic');
+
+// 6. 무료 기간·재가입 확인용 변환값 없음 (2027-01-02 D1 A)
+const gone = (await q(`select to_regclass('public.trial_guard') t, (select count(*)::int from pg_proc where proname like '%trial%') f,
+  (select count(*)::int from information_schema.columns where table_schema = 'public' and column_name = 'trial_ends_at') c,
+  (select count(*)::int from cron.job where jobname = 'purge-trial-guard-1y') j, (select string_agg(name, ',') from vault.secrets) v`))[0];
+check('변환값 표·함수·무료 끝나는 날·예약 작업·비밀키 없음 (다른 비밀값은 그대로)', gone.t === null && gone.f === 0 && gone.c === 0 && gone.j === 0 && gone.v === 'other', gone);
+const mail = 'again@example.com';
+const joinAs = async () => { const u = (await q(`insert into auth.users (email) values ($1) returning id`, [mail]))[0].id;
+  await q(`insert into auth.identities (user_id, provider, provider_id, identity_data) values ($1::uuid, 'email', $1::uuid::text, jsonb_build_object('email', $2::text))`, [u, mail]);
+  await as(u, `select give_consent('2027-01-02', true)`); return u; };
+const D1 = await joinAs(); await win(D1);
+check('앱에서 계정 삭제', !(await as(D1, `select delete_my_account()`)).err && (await q(`select 1 from auth.users where id = $1`, [D1])).length === 0);
+const D2 = await joinAs();
+check('같은 이메일로 다시 가입: 새 계정, 기록 됨, 첫 동작도 무료', !(await win(D2)).err && (await q(`select count(*)::int n from wins where user_id = $1`, [D2]))[0].n === 1 && !(await teach(D2, (await q(`select id from maker_clips limit 1`))[0].id, '등산')).err);
+const L = await user(true); await as(L, `select give_consent('2027-01-02')`, [], true); await win(L, '물 한 잔', true);
+await q(`update auth.users set is_anonymous = false, email = 'link@example.com' where id = $1`, [L]);
+const lp = (await q(`select signed_up_at, onboarded_at, (select sum(delta)::int from seed_ledger where user_id = p.id) s from profiles p where id = $1`, [L]))[0];
+check('임시 계정 → 가입: 가입 시각·온보딩·선물 씨앗 6 + 기록 3', lp.signed_up_at && lp.onboarded_at && lp.s === 9, lp);
 
 console.log(bad ? `${bad} FAILED` : `ALL PASS ${count}`);
 process.exit(bad ? 1 : 0);

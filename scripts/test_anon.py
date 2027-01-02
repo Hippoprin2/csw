@@ -39,11 +39,6 @@ def consent(T, onboard=False):  # 동의 칸은 서버 함수로만 (2026-11-18)
     s, r = req('POST', '/rest/v1/rpc/give_consent', {'p_version': '2026-11-18', 'p_onboard': onboard}, token=T)
     assert s in (200, 204), (s, r)
 
-def trial_end_for(t):  # 가입 + 14일을 그날 24시(KST)로 올림
-    k = timezone(timedelta(hours=9))
-    d = (t.astimezone(k) + timedelta(days=14)).date() + timedelta(days=1)
-    return datetime(d.year, d.month, d.day, tzinfo=k)
-
 def prof(uid):
     return req('GET', f'/rest/v1/profiles?id=eq.{uid}&select=*', token=SERVICE, key=SERVICE)[1][0]
 
@@ -60,7 +55,7 @@ try:
     # ── 익명 계정: 기록·분류는 되고, 구매 등은 가입 뒤
     TA, A = anon(); TB, B = anon()
     s, u = req('GET', '/auth/v1/user', token=TA); check('익명 로그인 (is_anonymous)', u.get('is_anonymous') is True, u)
-    check('익명도 프로필 생성, 무료 기간 아직 없음', prof(A)['trial_ends_at'] is None, prof(A))
+    check('익명도 프로필 생성, 가입 시각 아직 없음', prof(A)['signed_up_at'] is None, prof(A))
     now = datetime.now(timezone.utc).isoformat()
     s, r = req('POST', '/rest/v1/rpc/record_win', {'p_text': '이불 갰다', 'p_category': 'tidy'}, token=TA)
     check('동의 전: 기록 거절 (consent_required)', s >= 400 and 'consent_required' in str(r), (s, r))
@@ -92,7 +87,7 @@ try:
     s, _ = req('DELETE', f'/rest/v1/wins?id=eq.{a_win}', token=TB)
     s, w = req('GET', f'/rest/v1/wins?id=eq.{a_win}&select=id', token=TA); check('익명 B가 A 기록 못 지움', len(w) == 1, w)
     # 서버 소유 칸
-    for col, val in [('trial_ends_at', '2099-01-01T00:00:00Z'), ('marbles_total', 999)]:
+    for col, val in [('signed_up_at', '2020-01-01T00:00:00Z'), ('room_used_at', '2020-01-01T00:00:00Z'), ('marbles_total', 999)]:
         s, r = req('PATCH', f'/rest/v1/profiles?id=eq.{A}', {col: val}, token=TA)
         check(f'익명: {col} 직접 PATCH 불가', s >= 400, (s, r))
     s, r = req('PATCH', f'/rest/v1/wins?id=eq.{a_win}', {'jar_no': 9}, token=TA); check('익명: wins 직접 PATCH 불가', s >= 400, (s, r))
@@ -105,8 +100,6 @@ try:
     if u.get('is_anonymous'):  # 관리 API가 전환 안 하면 DB에서 직접 (트리거 확인용)
         mgmt_sql(f"update auth.users set is_anonymous = false where id = '{A}'")
     p = prof(A)
-    te = datetime.fromisoformat(p['trial_ends_at'].replace('Z', '+00:00')) if p['trial_ends_at'] else None
-    check('연결 시 무료 종료일 = 지금+14일을 그날 24시(KST)로', te and te == trial_end_for(datetime.now(timezone.utc)), (p, trial_end_for(datetime.now(timezone.utc))))
     check('연결 시 가입 시각 저장', p['signed_up_at'] is not None, p)
     check('연결 시 온보딩 완료', p['onboarded_at'] is not None, p)
     s, b = req('POST', '/rest/v1/rpc/seed_balance', {}, token=SERVICE, key=SERVICE)
@@ -139,7 +132,7 @@ try:
     s, r = req('POST', '/functions/v1/claim-anon', {'anon_token': TD}, token=TN)
     p = prof(N)
     check('claim: 새 계정이면 target_new, 이름·동의·온보딩 옮김', s == 200 and r.get('target_new') is True and p['pet_name'] == '말랑' and p['onboarded_at'] and p['consented_at'], (s, r, p))
-    check('claim: 새 계정 무료 기간 있음', p['trial_ends_at'] is not None, p)
+    check('claim: 새 계정 가입 시각 있음', p['signed_up_at'] is not None, p)
     s, b = req('POST', '/rest/v1/rpc/seed_balance', {}, token=TN); check('claim: 새 계정 선물 6 + 기록 3', b == 9, b)
 
     # ── 7일 지난 익명 계정 자동 삭제

@@ -57,7 +57,7 @@ function fake(method, path, body) {
     '/rest/v1/profiles': { id: UID, pet_name: '하몽', notify_enabled: true, notify_time: '21:00:00', consented_at: kst0(-20), onboarded_at: kst0(-20), first_crop_used: true, signed_up_at: kst0(-20), room_theme: S.room ?? 'basic', room_kept: S.kept ?? null },
     '/rest/v1/wins': S.wins, '/rest/v1/items': S.items ?? [], '/rest/v1/crops': [], '/rest/v1/owned_items': S.owned ?? [], '/rest/v1/harvest_bag': [], '/rest/v1/harvest_unlocks': [],
     '/rest/v1/subscriptions': live ? [S.sub] : [],
-    '/rest/v1/rpc/access_state': { access: !!S.tester || !!live, tester: !!S.tester, trial_ends_at: null, sub_expires_at: live ? S.sub.expires_at : null, sub_status: live ? S.sub.status : null },
+    '/rest/v1/rpc/access_state': { access: !!S.tester || !!live, tester: !!S.tester, sub_expires_at: live ? S.sub.expires_at : null, sub_status: live ? S.sub.status : null },
     '/rest/v1/rpc/seed_balance': 9, '/rest/v1/rpc/jar_summary': { current_jar: 1, total: 0, jars: [] }, '/rest/v1/rpc/garden_state': [],
     '/rest/v1/rpc/yard_state': { open: false, record_days: 3, zones: [], tester: false, dev_open: false }, '/rest/v1/rpc/touch_seen': null,
     '/rest/v1/rpc/win_counts': { cats: {}, starred: 0 }, '/rest/v1/app_events': null,

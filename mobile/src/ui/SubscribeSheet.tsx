@@ -122,7 +122,8 @@ export function SubscribeSheet({ visible, onClose, from, taught = [], next, room
       {note ? <Text style={st.note} accessibilityLiveRegion="polite">{note}</Text> : null}
       <Text style={st.fine}>
         {P.every} 같은 날 자동 갱신 · 해지는 {CANCEL_PATH}{'\n'}
-        결제한 금액과 남은 기간은 환불되지 않아요{'\n'}(법령에 따라 철회할 수 있는 경우는 제외)
+        결제 후 7일 안에 새 동작이나 방을 쓰지 않았다면 환불받을 수 있어요{'\n'}
+        쓴 뒤에는 남은 기간이 환불되지 않아요 (법령에 따른 경우는 제외)
       </Text>
       <View style={st.links}>
         <Pressable onPress={() => run('restore')} disabled={!!busy} hitSlop={8} accessibilityRole="button"><Text style={st.link}>{busy === 'restore' ? '찾는 중…' : '구매 복원'}</Text></Pressable>

@@ -35,7 +35,7 @@ export type Profile = {
   room_kept?: string | null; // 구독 중 마지막으로 고른 방. 구독이 끝나도 이 방은 계속 쓸 수 있음
 };
 // 동의 화면에서 보여 준 약관·처리방침 판. docs/legal을 바꿔 다시 동의받아야 할 때 올림 (서버 give_consent가 저장)
-export const CONSENT_VERSION = '2026-11-30';
+export const CONSENT_VERSION = '2027-01-02';
 // 구독 권한 (서버 has_access: 테스터 · 유효한 구독). 기록은 이 권한과 상관없음
 export type AccessState = { access: boolean; tester: boolean; sub_expires_at: string | null; sub_status: string | null };
 export type Item = {

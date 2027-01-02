@@ -1,7 +1,7 @@
 // 계정 삭제 (2026-11-30 대표 결정 D1·D3). 앱 설정 › 계정 삭제가 부름 (Authorization = 지울 계정)
-// 순서: a) 무료를 받은 정식 계정이면 로그인 식별값 HMAC 기록(trial_guard_record, 1년) b) 카카오 연결 끊기(Admin 키)
-//       c) Apple 토큰 해제(apple_tokens의 refresh token) d) b·c 실패해도 계속(로그만) e) auth 사용자 삭제(cascade)
-//       c2) 네이버 연결 해제(naver_tokens의 refresh token, 2026-12-01 대표 결정)
+// 순서: a) 카카오 연결 끊기(Admin 키) b) Apple 토큰 해제(apple_tokens의 refresh token) c) 네이버 연결 해제(naver_tokens, 2026-12-01 대표 결정)
+//       d) a~c가 실패해도 계속(로그만) e) auth 사용자 삭제(cascade)
+//       재가입 확인용 변환값은 2027-01-02에 없앰 (대표 결정 D1 A: 무료 기간이 없어짐)
 // 비밀값: KAKAO_ADMIN_KEY, APPLE_* (_shared/apple.ts), NAVER_CLIENT_ID·SECRET (_shared/naver.ts). 없으면 그 단계는 'no_key'로 건너뜀
 import { appleConfigured, revoke } from "../_shared/apple.ts";
 import { naverConfigured, naverUnlink } from "../_shared/naver.ts";
@@ -19,19 +19,7 @@ Deno.serve(handler(async (req, json) => {
     return i ? String(i.provider_id ?? i.id ?? "") : "";
   };
 
-  // a) trial_guard (가입 전 임시 계정은 함수 안에서 0줄)
-  try {
-    const r = await fetch(`${URL_}/rest/v1/rpc/trial_guard_record`, {
-      method: "POST", headers: svcHeaders(), body: JSON.stringify({ p_uid: me.id }),
-    });
-    out.guard = r.ok ? await r.json() : `failed:${r.status}`;
-    if (!r.ok) console.error("trial_guard_record", r.status, (await r.text()).slice(0, 200));
-  } catch (e) {
-    out.guard = "failed";
-    console.error("trial_guard_record", String(e));
-  }
-
-  // b) 카카오 연결 끊기
+  // a) 카카오 연결 끊기
   const kakaoId = pid("kakao");
   if (kakaoId) {
     if (!KAKAO_ADMIN) out.kakao = "no_key";
@@ -51,7 +39,7 @@ Deno.serve(handler(async (req, json) => {
     }
   }
 
-  // c) Apple 토큰 해제
+  // b) Apple 토큰 해제
   if (pid("apple")) {
     try {
       const r = await fetch(`${URL_}/rest/v1/apple_tokens?user_id=eq.${me.id}&select=refresh_token`, { headers: svcHeaders() });
@@ -68,7 +56,7 @@ Deno.serve(handler(async (req, json) => {
     }
   }
 
-  // c2) 네이버 연결 해제
+  // c) 네이버 연결 해제
   if (pid("custom:naver")) {
     try {
       const r = await fetch(`${URL_}/rest/v1/naver_tokens?user_id=eq.${me.id}&select=refresh_token`, { headers: svcHeaders() });

@@ -42,8 +42,8 @@ function fake(method, path, body) {
   }
   if (p === '/auth/v1/user') return [200, user];
   const T = {
-    '/rest/v1/profiles': { id: UID, pet_name: '하몽', notify_enabled: false, notify_time: '21:00:00', consented_at: kst0(-20), onboarded_at: kst0(-20), first_crop_used: true, trial_ends_at: kst0(60), signed_up_at: kst0(-20) },
-    '/rest/v1/rpc/access_state': { access: false, tester: false, trial_ends_at: null, sub_expires_at: null, sub_status: null },
+    '/rest/v1/profiles': { id: UID, pet_name: '하몽', notify_enabled: false, notify_time: '21:00:00', consented_at: kst0(-20), onboarded_at: kst0(-20), first_crop_used: true, signed_up_at: kst0(-20) },
+    '/rest/v1/rpc/access_state': { access: false, tester: false, sub_expires_at: null, sub_status: null },
     '/rest/v1/rpc/seed_balance': 9, '/rest/v1/rpc/jar_summary': { current_jar: 1, total: 0, jars: [] }, '/rest/v1/rpc/yard_state': { open: false, record_days: 3, zones: [], tester: false, dev_open: false },
     '/rest/v1/rpc/win_counts': { cats: {}, starred: 0 }, '/rest/v1/rpc/touch_seen': null, '/rest/v1/app_events': null,
   };

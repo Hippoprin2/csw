@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""trial_guard 비밀키(HMAC)를 Supabase Vault에 넣음 (2026-11-30 D1).
+"""[더 안 씀, 2027-01-02 D1 A] trial_guard 비밀키(HMAC)를 Supabase Vault에 넣음 (2026-11-30 D1).
+재가입 확인용 변환값을 없앴으므로(20270102000003) 실행하면 바로 끝남.
 .env.local의 TRIAL_GUARD_KEY를 씀. 없으면 새로 만들어 .env.local에 백업한 뒤 Vault에 넣음.
 키를 바꾸면 이미 저장된 hash와 대조가 안 되므로(1년치 무효) 바꾸지 말 것.
 사용: python3 scripts/set_trial_guard_key.py
 """
 import pathlib, re, secrets
 import psycopg2
+
+raise SystemExit('더 안 쓰는 스크립트 (2027-01-02 D1 A)')
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENV = ROOT / '.env.local'
